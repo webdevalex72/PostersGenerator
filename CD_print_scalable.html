@@ -1,0 +1,1496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CD Insert Generator (Jewel-box)</title>
+    <!-- Подключаем Tailwind CSS для быстрого дизайна -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Базовые стили приложения */
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f3f4f6;
+        }
+
+        /* Область макета, используем физические миллиметры для точности */
+        #template-container {
+            position: relative;
+            background-color: white;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            border: 1px solid #e5e7eb;
+        }
+
+        /* Слои для раздельного фона */
+        .bg-pane {
+            position: absolute;
+            overflow: hidden;
+            top: 0;
+            bottom: 0;
+        }
+
+        .bg-draggable {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform-origin: center;
+            cursor: grab;
+            max-width: none !important;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+        
+        .bg-draggable:active {
+            cursor: grabbing;
+        }
+
+        .bg-draggable.active-bg {
+            outline: 3px solid #10b981; 
+            outline-offset: -3px;
+        }
+
+        /* Направляющие линии (сгибы) */
+        .guide-line {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            border-left: 1px dashed rgba(255, 255, 255, 0.8);
+            box-shadow: -1px 0 0 rgba(0, 0, 0, 0.5); 
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .guide-label {
+            position: absolute;
+            top: 5px;
+            left: 5px;
+            font-size: 10px;
+            color: rgba(255, 255, 255, 0.9);
+            text-shadow: 1px 1px 2px black;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+
+        /* ----------------------------------------------------
+           ОБНОВЛЕННЫЕ СТИЛИ ДЛЯ ТЕКСТОВЫХ ЭЛЕМЕНТОВ
+        ----------------------------------------------------- */
+        /* Обертка текстового блока (которую мы масштабируем и тянем) */
+        .text-element {
+            position: absolute;
+            cursor: move;
+            user-select: none;
+            z-index: 20;
+            border: 1px dashed transparent;
+            pointer-events: auto;
+            transform-origin: center center;
+        }
+        
+        .text-element:hover {
+            border-color: rgba(59, 130, 246, 0.5);
+        }
+
+        .text-element.selected {
+            border-color: #3b82f6; 
+            background-color: rgba(59, 130, 246, 0.05);
+        }
+
+        /* Сам контент внутри обертки */
+        .text-inner {
+            position: absolute;
+            display: block;
+            white-space: pre-wrap;
+            overflow-wrap: break-word; /* Автоматический перенос строк, как в MS Word */
+            word-break: break-word;
+            min-width: 10px;
+            min-height: 10px;
+            outline: none;
+            transform-origin: top left; /* Важно для корректного масштабирования из JS */
+        }
+
+        /* Состояние редактирования текста */
+        .text-element.selected .text-inner[contenteditable="true"] {
+            user-select: text;
+            cursor: text;
+        }
+
+        /* Ограничиваем вставленные блоки (таблицы и т.д.), чтобы они не ломали перенос */
+        .text-inner * {
+            max-width: 100% !important;
+        }
+
+        /* Маркеры изменения размера (ручки) */
+        .resize-handle {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background: #ffffff;
+            border: 2px solid #3b82f6;
+            border-radius: 50%;
+            display: none;
+            z-index: 40;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+        }
+        
+        /* Показываем маркеры только у выделенного элемента */
+        .text-element.selected .resize-handle { display: block; }
+        
+        /* Позиционирование 8 маркеров изменения размера */
+        .resize-handle.nw { top: -6px; left: -6px; cursor: nwse-resize; }
+        .resize-handle.ne { top: -6px; right: -6px; cursor: nesw-resize; }
+        .resize-handle.sw { bottom: -6px; left: -6px; cursor: nesw-resize; }
+        .resize-handle.se { bottom: -6px; right: -6px; cursor: nwse-resize; }
+        .resize-handle.n  { top: -6px; left: calc(50% - 5px); cursor: ns-resize; }
+        .resize-handle.s  { bottom: -6px; left: calc(50% - 5px); cursor: ns-resize; }
+        .resize-handle.e  { top: calc(50% - 5px); right: -6px; cursor: ew-resize; }
+        .resize-handle.w  { top: calc(50% - 5px); left: -6px; cursor: ew-resize; }
+
+        /* ----------------------------------------------------
+           СТИЛИ ДЛЯ ПЕЧАТИ
+        ----------------------------------------------------- */
+        @media print {
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            html, body {
+                display: block !important;
+                height: auto !important;
+                min-height: 0 !important;
+                overflow: visible !important;
+                background-color: white !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            body > * { display: none !important; }
+
+            #print-zone {
+                display: block !important;
+                position: static !important;
+                width: 100%;
+                padding: 5mm;
+                background: white !important;
+            }
+
+            .print-item {
+                position: relative !important;
+                display: inline-block !important;
+                margin: 0 10mm 10mm 0 !important;
+                vertical-align: top;
+                box-shadow: none !important;
+                border: 0.5px solid #cccccc !important;
+                page-break-inside: avoid;
+                break-inside: avoid;
+                overflow: hidden;
+            }
+
+            .print-item .guide-line { border-left: 1px dashed rgba(0, 0, 0, 0.3) !important; box-shadow: none !important; }
+            .print-item .guide-label { display: none !important; }
+            .print-item .text-element { border: none !important; background-color: transparent !important; }
+            .print-item .resize-handle { display: none !important; } /* Скрываем маркеры ресайза при печати */
+            .print-item .bg-draggable { outline: none !important; }
+        }
+    </style>
+    <style id="dynamic-print-page">@media print { @page { size: A4 portrait; margin: 5mm; } }</style>
+</head>
+<body class="flex h-screen text-gray-800">
+
+    <!-- Левая панель инструментов (Сайдбар) -->
+    <aside class="w-80 bg-white shadow-xl flex flex-col z-20 no-print border-r border-gray-200">
+        <div class="p-4 border-b border-gray-200 bg-gray-50">
+            <div class="flex items-center justify-between gap-2">
+                <h1 class="text-xl font-bold text-gray-900 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-indigo-600"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="2"></circle></svg>
+                    CD Box Maker
+                </h1>
+                <div class="flex items-center bg-gray-200/70 p-0.5 rounded-lg border border-gray-300 text-[11px] gap-0.5">
+                    <button id="langEnBtn" type="button" onclick="setLanguage('en')" class="px-2 py-0.5 rounded-md font-bold transition-all bg-white text-gray-900 shadow-sm">EN</button>
+                    <button id="langRuBtn" type="button" onclick="setLanguage('ru')" class="px-2 py-0.5 rounded-md font-bold transition-all text-gray-500 hover:text-gray-900">RU</button>
+                </div>
+            </div>
+            
+            <div class="flex gap-2 mt-3">
+                <button id="saveProjectBtn" class="flex-1 bg-white border border-gray-300 hover:bg-gray-100 text-gray-700 text-xs font-semibold py-1.5 px-2 rounded shadow-sm transition-colors flex justify-center items-center gap-1" data-i18n-title="saveTitle" title="Save project for future editing">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                    <span data-i18n="save">Save</span>
+                </button>
+                <button id="loadProjectBtn" class="flex-1 bg-white border border-gray-300 hover:bg-gray-100 text-gray-700 text-xs font-semibold py-1.5 px-2 rounded shadow-sm transition-colors flex justify-center items-center gap-1" data-i18n-title="loadTitle" title="Load a previously saved project">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2-2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                    <span data-i18n="load">Load</span>
+                </button>
+                <input type="file" id="projectUploadInput" accept=".json" class="hidden">
+            </div>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-4 flex flex-col gap-5">
+            <!-- Выбор шаблона -->
+            <div>
+                <label data-i18n="formatLabel" class="block text-xs font-semibold text-gray-700 mb-1">Insert Format</label>
+                <select id="templateType" class="w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-indigo-500 focus:border-indigo-500 block p-2">
+                    <option value="front" data-i18n="tplFront">Front (Booklet 1 page) - 120×120 mm</option>
+                    <option value="booklet" data-i18n="tplBooklet">Spread (Booklet 2 pages) - 240×120 mm</option>
+                    <option value="back" data-i18n="tplBack">Back (Inlay with spines) - 150×118 mm</option>
+                </select>
+            </div>
+
+            <hr class="border-gray-200">
+
+            <!-- Глобальный фон -->
+            <div>
+                <label data-i18n="bgColorLabel" class="block text-xs font-semibold text-gray-700 mb-1">Fill Color (Base)</label>
+                <div class="flex items-center gap-2">
+                    <input type="color" id="globalBgColor" value="#ffffff" class="w-10 h-8 cursor-pointer border border-gray-300 rounded-md p-0.5 focus:ring-indigo-500">
+                    <button id="eyeDropperBtn" data-i18n="eyedropper" class="flex-1 bg-white hover:bg-gray-50 text-gray-700 font-medium py-1 px-2 border border-gray-300 rounded-md text-xs transition-colors flex items-center justify-center gap-1 hidden">
+                        Eyedropper
+                    </button>
+                </div>
+            </div>
+
+            <hr class="border-gray-200">
+
+            <!-- Загрузка фона -->
+            <div>
+                <label data-i18n="bgImageLabel" class="block text-xs font-semibold text-gray-700 mb-2">Background Image</label>
+                <div id="bgModeSelector" class="mb-2 hidden">
+                    <div class="flex gap-4">
+                        <label class="flex items-center gap-1 text-xs cursor-pointer"><input type="radio" name="bgMode" value="single" checked class="text-indigo-600 focus:ring-indigo-500"> <span data-i18n="bgSingle">Single</span></label>
+                        <label class="flex items-center gap-1 text-xs cursor-pointer"><input type="radio" name="bgMode" value="split" class="text-indigo-600 focus:ring-indigo-500"> <span data-i18n="bgSplit">Split</span></label>
+                    </div>
+                </div>
+
+                <div id="uploadSingleBlock">
+                    <input class="block w-full text-xs text-gray-900 border border-gray-300 rounded-md cursor-pointer bg-gray-50 focus:outline-none file:mr-2 file:py-1 file:px-2 file:rounded-l-md file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700" id="bgUploadSingle" type="file" accept="image/*">
+                </div>
+
+                <div id="uploadSplitBookletBlock" class="hidden flex-col gap-2">
+                    <div><span data-i18n="leftPage" class="text-[10px] text-gray-500 mb-0.5 block">Left page</span><input class="block w-full text-xs border border-gray-300 rounded-md file:mr-2 file:py-1 file:px-2 file:border-0 file:bg-indigo-50 file:text-indigo-700" id="bgUploadBookletLeft" type="file" accept="image/*"></div>
+                    <div><span data-i18n="rightPage" class="text-[10px] text-gray-500 mb-0.5 block">Right page</span><input class="block w-full text-xs border border-gray-300 rounded-md file:mr-2 file:py-1 file:px-2 file:border-0 file:bg-indigo-50 file:text-indigo-700" id="bgUploadBookletRight" type="file" accept="image/*"></div>
+                </div>
+
+                <div id="uploadSplitBackBlock" class="hidden flex-col gap-2">
+                    <div><span data-i18n="backCenter" class="text-[10px] text-gray-500 mb-0.5 block">Center</span><input class="block w-full text-xs border border-gray-300 rounded-md file:mr-2 file:py-1 file:px-2 file:border-0 file:bg-indigo-50 file:text-indigo-700" id="bgUploadBackCenter" type="file" accept="image/*"></div>
+                    <div><span data-i18n="backSpines" class="text-[10px] text-gray-500 mb-0.5 block">Spines</span><input class="block w-full text-xs border border-gray-300 rounded-md file:mr-2 file:py-1 file:px-2 file:border-0 file:bg-indigo-50 file:text-indigo-700" id="bgUploadBackSpines" type="file" accept="image/*"></div>
+                </div>
+
+                <button id="clearBgBtn" data-i18n="clearBg" class="mt-2 text-[11px] text-red-500 hover:text-red-700 font-medium hidden">Reset backgrounds</button>
+            </div>
+
+            <!-- Свойства выбранного фона -->
+            <div id="bgProperties" class="hidden bg-emerald-50 p-3 rounded-lg border border-emerald-100 flex-col gap-2">
+                <h3 class="text-xs font-bold text-emerald-900 flex justify-between"><span data-i18n="imageProps">Image</span><span id="bgPropLabel" class="text-emerald-600 font-normal">...</span></h3>
+                <div>
+                    <div class="flex justify-between items-center mb-0.5"><label data-i18n="scaleLabel" class="text-[10px] font-medium text-gray-700">Scale</label><span id="bgScaleValue" class="text-[10px] font-bold text-emerald-700">100%</span></div>
+                    <input type="range" id="bgScale" min="10" max="500" step="1" class="w-full h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-emerald-600">
+                </div>
+                <div>
+                    <div class="flex justify-between items-center mb-0.5"><label data-i18n="featherLabel" class="text-[10px] font-medium text-gray-700">Edge feather</label><span id="bgFeatherValue" class="text-[10px] font-bold text-emerald-700">0px</span></div>
+                    <input type="range" id="bgFeather" min="0" max="100" step="1" value="0" class="w-full h-1.5 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-emerald-600">
+                </div>
+                <button id="resetBgPosBtn" data-i18n="centerBg" class="w-full bg-white text-emerald-700 border border-emerald-300 rounded text-[11px] py-1 mt-1 hover:bg-emerald-100">Center</button>
+            </div>
+
+            <hr class="border-gray-200">
+
+            <!-- Добавление текста -->
+            <div>
+                <button id="addTextBtn" class="w-full bg-white hover:bg-gray-50 text-indigo-700 font-semibold py-2 px-4 border border-indigo-200 rounded-lg shadow-sm transition-colors flex justify-center items-center gap-2 text-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"></polyline><line x1="9" y1="20" x2="15" y2="20"></line><line x1="12" y1="4" x2="12" y2="20"></line></svg>
+                    <span data-i18n="addText">Add Text</span>
+                </button>
+                <p data-i18n="textHint" class="text-[10px] text-gray-500 mt-1 text-center">Double-click text to edit, drag corners to resize</p>
+            </div>
+
+            <!-- Свойства выбранного текста -->
+            <div id="textProperties" class="hidden bg-indigo-50 p-3 rounded-lg border border-indigo-100 flex-col gap-3">
+                <h3 data-i18n="textProps" class="text-xs font-bold text-indigo-900 mb-1">Text Properties</h3>
+                
+                <!-- Шрифт и выравнивание -->
+                <div class="flex flex-col gap-2">
+                    <div>
+                        <label data-i18n="fontLabel" class="block text-[10px] font-medium text-gray-700 mb-0.5">Font</label>
+                        <select id="textFontFamily" class="w-full border border-gray-300 rounded p-1 text-xs focus:ring-indigo-500 bg-white">
+                            <option value="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" data-i18n="fontDefault">Default (Sans)</option>
+                            <option value="Arial, sans-serif">Arial</option>
+                            <option value="'Times New Roman', Times, serif">Times New Roman</option>
+                            <option value="Georgia, serif">Georgia</option>
+                            <option value="Verdana, sans-serif">Verdana</option>
+                            <option value="Tahoma, sans-serif">Tahoma</option>
+                            <option value="'Courier New', Courier, monospace" data-i18n="fontCourier">Courier New (Monospace)</option>
+                            <option value="'Trebuchet MS', sans-serif">Trebuchet MS</option>
+                            <option value="Impact, sans-serif" data-i18n="fontImpact">Impact (Bold)</option>
+                        </select>
+                    </div>
+
+                    <!-- Размер скрыт, т.к. теперь задается визуально через растягивание рамки. Оставили только цвет -->
+                    <div>
+                        <label data-i18n="colorLabel" class="block text-[10px] font-medium text-gray-700 mb-0.5">Color</label>
+                        <input type="color" id="textColor" class="w-full h-[26px] cursor-pointer border border-gray-300 rounded p-0.5 focus:ring-indigo-500 bg-white">
+                    </div>
+                </div>
+
+                <!-- Блок кнопок форматирования -->
+                <div class="flex gap-1 justify-between">
+                    <div class="flex gap-1">
+                        <button id="textAlignLeft" class="bg-white border border-gray-300 w-7 h-7 rounded text-xs hover:bg-gray-100 flex items-center justify-center" data-i18n-title="alignLeftTitle" title="Align left">⇤</button>
+                        <button id="textAlignCenter" class="bg-white border border-gray-300 w-7 h-7 rounded text-xs hover:bg-gray-100 flex items-center justify-center" data-i18n-title="alignCenterTitle" title="Align center">⇹</button>
+                        <button id="textAlignRight" class="bg-white border border-gray-300 w-7 h-7 rounded text-xs hover:bg-gray-100 flex items-center justify-center" data-i18n-title="alignRightTitle" title="Align right">⇥</button>
+                    </div>
+                    <div class="flex gap-1">
+                        <button id="textBoldBtn" data-i18n="boldBtn" class="bg-white border border-gray-300 w-7 h-7 rounded text-xs font-bold hover:bg-gray-100 flex items-center justify-center">B</button>
+                        <button id="textItalicBtn" data-i18n="italicBtn" class="bg-white border border-gray-300 w-7 h-7 rounded text-xs italic hover:bg-gray-100 flex items-center justify-center">I</button>
+                    </div>
+                </div>
+
+                <!-- Поворот (Ширина убрана, т.к. контролируется маркерами) -->
+                <div>
+                    <label data-i18n="rotationLabel" class="block text-[10px] font-medium text-gray-700 mb-0.5">Rotation</label>
+                    <div class="flex gap-1">
+                        <button id="rotateMinusBtn" class="flex-1 bg-white border border-gray-300 h-6 rounded text-[10px] hover:bg-gray-100" data-i18n-title="rotMinusTitle" title="-90° (Up)">↶-90</button>
+                        <button id="rotateResetBtn" class="flex-1 bg-white border border-gray-300 h-6 rounded text-[10px] hover:bg-gray-100" data-i18n-title="rotZeroTitle" title="0° (Normal)">0°</button>
+                        <button id="rotatePlusBtn" class="flex-1 bg-white border border-gray-300 h-6 rounded text-[10px] hover:bg-gray-100" data-i18n-title="rotPlusTitle" title="+90° (Down)">↷+90</button>
+                    </div>
+                </div>
+
+                <button id="deleteTextBtn" data-i18n="deleteEl" class="mt-1 w-full text-red-600 hover:text-white border border-red-600 hover:bg-red-600 font-medium rounded text-xs px-3 py-1.5 transition-colors">
+                    Delete element
+                </button>
+            </div>
+        </div>
+
+        <div class="p-4 border-t border-gray-200 bg-gray-50 flex flex-col">
+            <div class="flex justify-between items-center mb-2">
+                <span class="text-xs font-semibold text-gray-700"><span data-i18n="onSheet">On sheet</span>: <span id="queueCountUI" class="text-indigo-600 text-sm">0</span></span>
+                <button id="clearQueueBtn" data-i18n="clearQueue" class="text-[10px] text-red-500 hover:text-red-700 font-medium hidden border border-red-200 px-2 py-0.5 rounded bg-white">Clear</button>
+            </div>
+            
+            <button id="addToQueueBtn" data-i18n="addToQueue" class="w-full bg-white border border-indigo-300 hover:bg-indigo-50 text-indigo-700 font-semibold py-1.5 px-3 rounded shadow-sm transition-colors flex justify-center items-center gap-1.5 text-xs mb-2">
+                Add current to sheet
+            </button>
+
+            <button id="printBtn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-3 rounded shadow-md transition-colors flex justify-center items-center gap-2 text-sm">
+                <span id="printBtnText">Print layout</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- Рабочая область (Канвас) -->
+    <main id="workspace" class="flex-1 overflow-auto flex items-center justify-center p-8" style="background-color: #f3f4f6; background-image: radial-gradient(#d1d5db 1px, transparent 1px); background-size: 20px 20px;">
+        <!-- Контейнер шаблона -->
+        <div id="template-container">
+            <div id="bg-layer" class="absolute inset-0 z-0"></div>
+            <div id="guides-layer" class="absolute inset-0 z-10 pointer-events-none"></div>
+            <!-- Текстовые блоки будут добавляться сюда -->
+            <div id="elements-layer" class="absolute inset-0 z-20" style="pointer-events: none;"></div>
+        </div>
+    </main>
+
+    <!-- Зона для формирования листа печати -->
+    <div id="print-zone" style="display: none;"></div>
+
+    <script>
+        // --- Локализация (EN по умолчанию / RU) ---
+        const LANG_STORAGE_KEY = 'cd_box_maker_lang';
+        const i18n = {
+            en: {
+                pageTitle: 'CD Insert Generator (Jewel-box)',
+                save: 'Save',
+                saveTitle: 'Save project for future editing',
+                load: 'Load',
+                loadTitle: 'Load a previously saved project',
+                formatLabel: 'Insert Format',
+                tplFront: 'Front (Booklet 1 page) - 120×120 mm',
+                tplBooklet: 'Spread (Booklet 2 pages) - 240×120 mm',
+                tplBack: 'Back (Inlay with spines) - 150×118 mm',
+                bgColorLabel: 'Fill Color (Base)',
+                eyedropper: 'Eyedropper',
+                bgImageLabel: 'Background Image',
+                bgSingle: 'Single',
+                bgSplit: 'Split',
+                leftPage: 'Left page',
+                rightPage: 'Right page',
+                backCenter: 'Center',
+                backSpines: 'Spines',
+                clearBg: 'Reset backgrounds',
+                imageProps: 'Image',
+                scaleLabel: 'Scale',
+                featherLabel: 'Edge feather',
+                centerBg: 'Center',
+                addText: 'Add Text',
+                textHint: 'Double-click text to edit, drag corners to resize',
+                textProps: 'Text Properties',
+                fontLabel: 'Font',
+                fontDefault: 'Default (Sans)',
+                fontCourier: 'Courier New (Monospace)',
+                fontImpact: 'Impact (Bold)',
+                colorLabel: 'Color',
+                alignLeftTitle: 'Align left',
+                alignCenterTitle: 'Align center',
+                alignRightTitle: 'Align right',
+                boldBtn: 'B',
+                italicBtn: 'I',
+                rotationLabel: 'Rotation',
+                rotMinusTitle: '-90° (Up)',
+                rotZeroTitle: '0° (Normal)',
+                rotPlusTitle: '+90° (Down)',
+                deleteEl: 'Delete element',
+                onSheet: 'On sheet',
+                clearQueue: 'Clear',
+                addToQueue: 'Add current to sheet',
+                printLayout: 'Print layout',
+                printSheetCount: 'Print sheet ({n})',
+                guideFold: 'Fold (Center)',
+                guideSpineL: 'Spine L (6mm)',
+                guideSpineR: 'Spine R (6mm)',
+                bgLabelSingle: 'Full area',
+                bgLabelBookletLeft: 'Left page',
+                bgLabelBookletRight: 'Right page',
+                bgLabelBackCenter: 'Inlay center',
+                bgLabelBackSpines: 'Spines',
+                bgLabelDefault: 'Background',
+                defaultText: 'Insert text here',
+                defaultTextShort: 'Text',
+                errImageLoad: 'Failed to load image.',
+                errProjectRead: 'Failed to read project file!',
+                errProjectParse: 'Error reading project file!'
+            },
+            ru: {
+                pageTitle: 'Генератор вкладышей CD (Jewel-box)',
+                save: 'Сохранить',
+                saveTitle: 'Сохранить проект для редактирования в будущем',
+                load: 'Загрузить',
+                loadTitle: 'Загрузить ранее сохраненный проект',
+                formatLabel: 'Формат вкладыша',
+                tplFront: 'Лицевой (Буклет 1 стр) - 120×120 мм',
+                tplBooklet: 'Разворот (Буклет 2 стр) - 240×120 мм',
+                tplBack: 'Задний (Инлей с корешками) - 150×118 мм',
+                bgColorLabel: 'Цвет заливки (Подложка)',
+                eyedropper: 'Пипетка',
+                bgImageLabel: 'Фоновое изображение',
+                bgSingle: 'Один',
+                bgSplit: 'Раздельно',
+                leftPage: 'Левая стр.',
+                rightPage: 'Правая стр.',
+                backCenter: 'Центр',
+                backSpines: 'Корешки',
+                clearBg: 'Сбросить фоны',
+                imageProps: 'Изображение',
+                scaleLabel: 'Масштаб',
+                featherLabel: 'Смягчение краев',
+                centerBg: 'По центру',
+                addText: 'Добавить текст',
+                textHint: 'Двойной клик по тексту для ред-я, тяните за углы для размера',
+                textProps: 'Свойства текста',
+                fontLabel: 'Шрифт',
+                fontDefault: 'По умолчанию (Sans)',
+                fontCourier: 'Courier New (Моноширинный)',
+                fontImpact: 'Impact (Жирный)',
+                colorLabel: 'Цвет',
+                alignLeftTitle: 'По левому краю',
+                alignCenterTitle: 'По центру',
+                alignRightTitle: 'По правому краю',
+                boldBtn: 'Ж',
+                italicBtn: 'К',
+                rotationLabel: 'Поворот',
+                rotMinusTitle: '-90° (Вверх)',
+                rotZeroTitle: '0° (Обычно)',
+                rotPlusTitle: '+90° (Вниз)',
+                deleteEl: 'Удалить элемент',
+                onSheet: 'На листе',
+                clearQueue: 'Очистить',
+                addToQueue: 'Добавить текущий на лист',
+                printLayout: 'Печать макета',
+                printSheetCount: 'Печать листа ({n})',
+                guideFold: 'Сгиб (Центр)',
+                guideSpineL: 'Корешок Л (6мм)',
+                guideSpineR: 'Корешок П (6мм)',
+                bgLabelSingle: 'Вся площадь',
+                bgLabelBookletLeft: 'Левая стр.',
+                bgLabelBookletRight: 'Правая стр.',
+                bgLabelBackCenter: 'Центр инлея',
+                bgLabelBackSpines: 'Корешки',
+                bgLabelDefault: 'Фон',
+                defaultText: 'Вставьте текст сюда',
+                defaultTextShort: 'Текст',
+                errImageLoad: 'Не удалось загрузить изображение.',
+                errProjectRead: 'Не удалось прочитать файл проекта!',
+                errProjectParse: 'Ошибка при чтении файла проекта!'
+            }
+        };
+
+        let currentLang = 'en';
+
+        function t(key) {
+            return (i18n[currentLang] && i18n[currentLang][key]) || (i18n.en[key] || key);
+        }
+
+        function setLanguage(lang) {
+            currentLang = (lang === 'ru') ? 'ru' : 'en';
+            document.documentElement.lang = currentLang;
+            document.title = t('pageTitle');
+
+            const enBtn = document.getElementById('langEnBtn');
+            const ruBtn = document.getElementById('langRuBtn');
+            if (enBtn && ruBtn) {
+                if (currentLang === 'en') {
+                    enBtn.className = 'px-2 py-0.5 rounded-md font-bold transition-all bg-white text-gray-900 shadow-sm';
+                    ruBtn.className = 'px-2 py-0.5 rounded-md font-bold transition-all text-gray-500 hover:text-gray-900';
+                } else {
+                    ruBtn.className = 'px-2 py-0.5 rounded-md font-bold transition-all bg-white text-gray-900 shadow-sm';
+                    enBtn.className = 'px-2 py-0.5 rounded-md font-bold transition-all text-gray-500 hover:text-gray-900';
+                }
+            }
+
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                el.textContent = t(key);
+            });
+            document.querySelectorAll('[data-i18n-title]').forEach(el => {
+                const key = el.getAttribute('data-i18n-title');
+                el.title = t(key);
+            });
+
+            if (typeof updateTemplateDimensions === 'function' && guidesLayer) {
+                updateTemplateDimensions();
+            }
+            if (typeof updateBgPropLabel === 'function') {
+                updateBgPropLabel();
+            }
+            if (typeof updateQueueUI === 'function' && printBtnText) {
+                updateQueueUI();
+            }
+
+            try {
+                localStorage.setItem(LANG_STORAGE_KEY, currentLang);
+            } catch (e) {}
+        }
+
+        // --- Конфигурация форматов ---
+        const templates = {
+            front: { width: 120, height: 120, guides: [] },
+            booklet: { width: 240, height: 120, guides: [{ position: 'left', value: 120, labelKey: 'guideFold' }] },
+            back: { width: 150, height: 118, guides: [{ position: 'left', value: 6, labelKey: 'guideSpineL' }, { position: 'right', value: 6, labelKey: 'guideSpineR' }] }
+        };
+
+        // --- Константы ---
+        const MIN_TEXT_W = 14; // Позволяет уместить текст в корешок 6мм (~22.7px)
+        const MIN_TEXT_H = 12;
+        const DEFAULT_BACKGROUNDS = () => ({
+            single: { url: null, scale: 100, x: 0, y: 0, feather: 0 },
+            bookletLeft: { url: null, scale: 100, x: 0, y: 0, feather: 0 },
+            bookletRight: { url: null, scale: 100, x: 0, y: 0, feather: 0 },
+            backCenter: { url: null, scale: 100, x: 0, y: 0, feather: 0 },
+            backSpines: { url: null, scale: 100, x: 0, y: 0, feather: 0 }
+        });
+
+        // Санитизация HTML для защиты от XSS при вставке или загрузке JSON-проектов
+        function sanitizeHtml(rawHtml) {
+            if (!rawHtml) return '';
+            const doc = new DOMParser().parseFromString(String(rawHtml), 'text/html');
+            const blockedTags = new Set(['script', 'style', 'iframe', 'object', 'embed', 'link', 'meta', 'form', 'input', 'button', 'textarea', 'select', 'svg', 'math']);
+            doc.body.querySelectorAll('*').forEach(el => {
+                if (blockedTags.has(el.tagName.toLowerCase())) {
+                    el.remove();
+                    return;
+                }
+                [...el.attributes].forEach(attr => {
+                    const name = attr.name.toLowerCase();
+                    const val = attr.value.trim().toLowerCase();
+                    if (name.startsWith('on')) {
+                        el.removeAttribute(attr.name);
+                    } else if ((name === 'href' || name === 'src') && (val.startsWith('javascript:') || val.startsWith('vbscript:') || val.startsWith('data:text/html'))) {
+                        el.removeAttribute(attr.name);
+                    } else if (name === 'style' && (val.includes('expression(') || val.includes('url('))) {
+                        el.removeAttribute(attr.name);
+                    }
+                });
+            });
+            return doc.body.innerHTML;
+        }
+
+        function isSafeImageDataUrl(url) {
+            return typeof url === 'string' && /^data:image\//i.test(url.trim());
+        }
+
+        // Обновление ориентации страницы A4 (Альбомная для разворота 240×120мм)
+        function updatePrintPageRule() {
+            const styleEl = document.getElementById('dynamic-print-page');
+            if (!styleEl) return;
+            const hasBooklet = Array.from(printZone.querySelectorAll('.print-item')).some(
+                el => el.dataset.templateType === 'booklet'
+            );
+            const orientation = hasBooklet ? 'landscape' : 'portrait';
+            styleEl.textContent = `@media print { @page { size: A4 ${orientation}; margin: 5mm; } }`;
+        }
+
+        // Клонирование макета для печати без дублирующихся ID и переходных анимаций
+        function cloneTemplateForPrint() {
+            const clone = container.cloneNode(true);
+            const tmpl = templates[currentType];
+            clone.className = 'print-item';
+            clone.removeAttribute('id');
+            clone.dataset.templateType = currentType;
+            clone.style.width = `${tmpl.width}mm`;
+            clone.style.height = `${tmpl.height}mm`;
+            clone.style.transition = 'none';
+            clone.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+            clone.querySelectorAll('.selected').forEach(el => el.classList.remove('selected'));
+            clone.querySelectorAll('.active-bg').forEach(el => el.classList.remove('active-bg'));
+            clone.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
+            return clone;
+        }
+
+        // --- Состояние ---
+        let currentType = 'front';
+        let bgMode = 'single';
+        let globalBgColor = '#ffffff';
+        let backgrounds = DEFAULT_BACKGROUNDS();
+        let activeBgKey = null;
+        let textElements = [];
+        let selectedElementId = null;
+        let elementCounter = 0;
+        const fitTimers = new Map();
+
+        // --- DOM Элементы ---
+        const container = document.getElementById('template-container');
+        const bgLayer = document.getElementById('bg-layer');
+        const guidesLayer = document.getElementById('guides-layer');
+        const elementsLayer = document.getElementById('elements-layer');
+        const workspace = document.getElementById('workspace');
+
+        const typeSelect = document.getElementById('templateType');
+        
+        // Фоны
+        const bgModeSelector = document.getElementById('bgModeSelector');
+        const bgModeRadios = document.getElementsByName('bgMode');
+        const uploadSingleBlock = document.getElementById('uploadSingleBlock');
+        const bgUploadSingle = document.getElementById('bgUploadSingle');
+        const uploadSplitBookletBlock = document.getElementById('uploadSplitBookletBlock');
+        const bgUploadBookletLeft = document.getElementById('bgUploadBookletLeft');
+        const bgUploadBookletRight = document.getElementById('bgUploadBookletRight');
+        const uploadSplitBackBlock = document.getElementById('uploadSplitBackBlock');
+        const bgUploadBackCenter = document.getElementById('bgUploadBackCenter');
+        const bgUploadBackSpines = document.getElementById('bgUploadBackSpines');
+        const clearBgBtn = document.getElementById('clearBgBtn');
+        const globalBgColorInput = document.getElementById('globalBgColor');
+        const eyeDropperBtn = document.getElementById('eyeDropperBtn');
+
+        const bgPropsPanel = document.getElementById('bgProperties');
+        const bgScaleInput = document.getElementById('bgScale');
+        const bgScaleValue = document.getElementById('bgScaleValue');
+        const bgFeatherInput = document.getElementById('bgFeather');
+        const bgFeatherValue = document.getElementById('bgFeatherValue');
+        const resetBgPosBtn = document.getElementById('resetBgPosBtn');
+        const bgPropLabel = document.getElementById('bgPropLabel');
+
+        const addTextBtn = document.getElementById('addTextBtn');
+        const printBtn = document.getElementById('printBtn');
+        const queueCountUI = document.getElementById('queueCountUI');
+        const clearQueueBtn = document.getElementById('clearQueueBtn');
+        const addToQueueBtn = document.getElementById('addToQueueBtn');
+        const printBtnText = document.getElementById('printBtnText');
+        const printZone = document.getElementById('print-zone');
+
+        let printQueueCount = 0;
+        let isTempPrint = false;
+
+        // Свойства текста
+        const textPropsPanel = document.getElementById('textProperties');
+        const textFontFamilyInput = document.getElementById('textFontFamily');
+        const textColorInput = document.getElementById('textColor');
+        const textBoldBtn = document.getElementById('textBoldBtn');
+        const textItalicBtn = document.getElementById('textItalicBtn');
+        const textAlignLeftBtn = document.getElementById('textAlignLeft');
+        const textAlignCenterBtn = document.getElementById('textAlignCenter');
+        const textAlignRightBtn = document.getElementById('textAlignRight');
+        const rotateMinusBtn = document.getElementById('rotateMinusBtn');
+        const rotateResetBtn = document.getElementById('rotateResetBtn');
+        const rotatePlusBtn = document.getElementById('rotatePlusBtn');
+        const deleteTextBtn = document.getElementById('deleteTextBtn');
+
+        const saveProjectBtn = document.getElementById('saveProjectBtn');
+        const loadProjectBtn = document.getElementById('loadProjectBtn');
+        const projectUploadInput = document.getElementById('projectUploadInput');
+
+        // --- Инициализация ---
+        function init() {
+            let savedLang = 'en';
+            try {
+                const stored = localStorage.getItem(LANG_STORAGE_KEY);
+                if (stored === 'ru' || stored === 'en') savedLang = stored;
+            } catch (e) {}
+            setLanguage(savedLang);
+            updateBgUI();
+            
+            typeSelect.addEventListener('change', (e) => {
+                currentType = e.target.value;
+                bgMode = 'single'; 
+                document.querySelector('input[name="bgMode"][value="single"]').checked = true;
+                updateTemplateDimensions();
+                updateBgUI();
+                renderBackground();
+            });
+
+            bgModeRadios.forEach(radio => radio.addEventListener('change', (e) => {
+                bgMode = e.target.value;
+                updateBgUI();
+                renderBackground();
+            }));
+
+            bgUploadSingle.addEventListener('change', (e) => handleBgUpload(e, 'single'));
+            bgUploadBookletLeft.addEventListener('change', (e) => handleBgUpload(e, 'bookletLeft'));
+            bgUploadBookletRight.addEventListener('change', (e) => handleBgUpload(e, 'bookletRight'));
+            bgUploadBackCenter.addEventListener('change', (e) => handleBgUpload(e, 'backCenter'));
+            bgUploadBackSpines.addEventListener('change', (e) => handleBgUpload(e, 'backSpines'));
+            
+            clearBgBtn.addEventListener('click', clearBg);
+            addTextBtn.addEventListener('click', createTextElement);
+            
+            addToQueueBtn.addEventListener('click', addToPrintQueue);
+            clearQueueBtn.addEventListener('click', clearPrintQueue);
+
+            printBtn.addEventListener('click', () => {
+                document.querySelectorAll('.text-inner[contenteditable="true"]').forEach(el => el.blur());
+                if (printQueueCount === 0) {
+                    selectElement(null); selectBg(null);
+                    printZone.innerHTML = '';
+                    printZone.appendChild(cloneTemplateForPrint());
+                    isTempPrint = true;
+                }
+                updatePrintPageRule();
+                setTimeout(() => window.print(), 100);
+            });
+
+            window.addEventListener('afterprint', () => {
+                if (isTempPrint) {
+                    printZone.innerHTML = '';
+                    isTempPrint = false;
+                    updatePrintPageRule();
+                }
+            });
+
+            // Настройки текста
+            textFontFamilyInput.addEventListener('change', updateSelectedTextProp);
+            textColorInput.addEventListener('input', updateSelectedTextProp);
+            
+            textBoldBtn.addEventListener('click', () => toggleTextFormat('fontWeight', 'bold', 'normal', textBoldBtn));
+            textItalicBtn.addEventListener('click', () => toggleTextFormat('fontStyle', 'italic', 'normal', textItalicBtn));
+            
+            textAlignLeftBtn.addEventListener('click', () => setTextAlignment('left'));
+            textAlignCenterBtn.addEventListener('click', () => setTextAlignment('center'));
+            textAlignRightBtn.addEventListener('click', () => setTextAlignment('right'));
+
+            rotateMinusBtn.addEventListener('click', () => setTextRotation(-90));
+            rotateResetBtn.addEventListener('click', () => setTextRotation(0));
+            rotatePlusBtn.addEventListener('click', () => setTextRotation(90));
+            deleteTextBtn.addEventListener('click', deleteSelectedElement);
+
+            saveProjectBtn.addEventListener('click', saveProject);
+            loadProjectBtn.addEventListener('click', () => projectUploadInput.click());
+            projectUploadInput.addEventListener('change', loadProject);
+
+            workspace.addEventListener('mousedown', (e) => {
+                if (e.target === workspace || e.target === container || e.target === guidesLayer || e.target === elementsLayer || e.target === bgLayer || e.target.classList.contains('bg-pane')) {
+                    document.querySelectorAll('.text-inner[contenteditable="true"]').forEach(el => el.blur());
+                    selectElement(null); selectBg(null);
+                }
+            });
+
+            globalBgColorInput.addEventListener('input', (e) => { globalBgColor = e.target.value; container.style.backgroundColor = globalBgColor; });
+
+            if ('EyeDropper' in window) {
+                eyeDropperBtn.classList.remove('hidden');
+                eyeDropperBtn.addEventListener('click', async () => {
+                    try {
+                        const ed = new EyeDropper();
+                        const res = await ed.open();
+                        globalBgColorInput.value = res.sRGBHex;
+                        globalBgColor = res.sRGBHex;
+                        container.style.backgroundColor = globalBgColor;
+                    } catch (e) {}
+                });
+            }
+
+            bgScaleInput.addEventListener('input', (e) => {
+                if (!activeBgKey) return;
+                backgrounds[activeBgKey].scale = parseFloat(e.target.value);
+                bgScaleValue.textContent = Math.round(backgrounds[activeBgKey].scale) + '%';
+                updateBgElements(activeBgKey);
+            });
+            bgFeatherInput.addEventListener('input', (e) => {
+                if (!activeBgKey) return;
+                backgrounds[activeBgKey].feather = parseInt(e.target.value);
+                bgFeatherValue.textContent = backgrounds[activeBgKey].feather + 'px';
+                updateBgElements(activeBgKey);
+            });
+            resetBgPosBtn.addEventListener('click', () => {
+                if (!activeBgKey) return;
+                backgrounds[activeBgKey].x = 0; backgrounds[activeBgKey].y = 0;
+                updateBgElements(activeBgKey);
+            });
+        }
+
+        function updateTemplateDimensions() {
+            const tmpl = templates[currentType];
+            container.style.width = `${tmpl.width}mm`;
+            container.style.height = `${tmpl.height}mm`;
+
+            guidesLayer.innerHTML = '';
+            tmpl.guides.forEach(guide => {
+                const line = document.createElement('div');
+                line.className = 'guide-line';
+                if (guide.position === 'left') line.style.left = `${guide.value}mm`;
+                if (guide.position === 'right') line.style.right = `${guide.value}mm`;
+                const label = document.createElement('div');
+                label.className = 'guide-label';
+                label.textContent = guide.labelKey ? t(guide.labelKey) : '';
+                line.appendChild(label);
+                guidesLayer.appendChild(line);
+            });
+        }
+
+        function updateBgUI() {
+            if (currentType === 'front') { bgModeSelector.classList.add('hidden'); bgMode = 'single'; } else bgModeSelector.classList.remove('hidden');
+            uploadSingleBlock.classList.add('hidden');
+            uploadSplitBookletBlock.classList.add('hidden'); uploadSplitBookletBlock.classList.remove('flex');
+            uploadSplitBackBlock.classList.add('hidden'); uploadSplitBackBlock.classList.remove('flex');
+
+            if (bgMode === 'single') uploadSingleBlock.classList.remove('hidden');
+            else if (bgMode === 'split') {
+                if (currentType === 'booklet') { uploadSplitBookletBlock.classList.remove('hidden'); uploadSplitBookletBlock.classList.add('flex'); }
+                else if (currentType === 'back') { uploadSplitBackBlock.classList.remove('hidden'); uploadSplitBackBlock.classList.add('flex'); }
+            }
+            checkClearBtnVisibility();
+        }
+
+        function handleBgUpload(e, key) {
+            const file = e.target.files && e.target.files[0];
+            if (!file || !file.type.startsWith('image/')) return;
+            const reader = new FileReader();
+            reader.onerror = () => console.error('Ошибка чтения файла фона');
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onerror = () => alert(t('errImageLoad'));
+                img.onload = () => {
+                    const imgRatio = img.width / img.height;
+                    let paneWidthMm, paneHeightMm;
+                    if (key === 'single') { paneWidthMm = templates[currentType].width; paneHeightMm = templates[currentType].height; }
+                    else if (key === 'bookletLeft' || key === 'bookletRight') { paneWidthMm = 120; paneHeightMm = 120; }
+                    else if (key === 'backCenter') { paneWidthMm = 138; paneHeightMm = 118; }
+                    else if (key === 'backSpines') { paneWidthMm = 6; paneHeightMm = 118; }
+                    const paneRatio = paneWidthMm / paneHeightMm;
+                    const coverScale = imgRatio > paneRatio ? 100 * (imgRatio / paneRatio) : 100;
+                    backgrounds[key] = { url: event.target.result, scale: coverScale, x: 0, y: 0, feather: 0 };
+                    renderBackground(); selectBg(key); checkClearBtnVisibility();
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function renderBackground() {
+            bgLayer.innerHTML = '';
+            if (bgMode === 'single' && backgrounds.single.url) bgLayer.appendChild(createBgPane('single', '100%', '100%', '0'));
+            else if (bgMode === 'split') {
+                if (currentType === 'booklet') {
+                    if (backgrounds.bookletLeft.url) bgLayer.appendChild(createBgPane('bookletLeft', '120mm', '100%', '0'));
+                    if (backgrounds.bookletRight.url) bgLayer.appendChild(createBgPane('bookletRight', '120mm', '100%', '120mm'));
+                } else if (currentType === 'back') {
+                    if (backgrounds.backCenter.url) bgLayer.appendChild(createBgPane('backCenter', '138mm', '100%', '6mm'));
+                    if (backgrounds.backSpines.url) {
+                        bgLayer.appendChild(createBgPane('backSpines', '6mm', '100%', '0'));
+                        const rightSpine = createBgPane('backSpines', '6mm', '100%', 'auto');
+                        rightSpine.style.right = '0';
+                        bgLayer.appendChild(rightSpine);
+                    }
+                }
+            }
+        }
+
+        function createBgPane(key, width, height, left) {
+            const pane = document.createElement('div'); pane.className = 'bg-pane'; pane.style.width = width; pane.style.height = height; if (left !== 'auto') pane.style.left = left;
+            const data = backgrounds[key];
+            if (data && data.url) {
+                const img = document.createElement('img'); img.src = data.url; img.className = `bg-draggable ${activeBgKey === key ? 'active-bg' : ''}`; img.dataset.bgKey = key; img.draggable = false;
+                img.style.width = `${data.scale}%`; img.style.transform = `translate(calc(-50% + ${data.x}px), calc(-50% + ${data.y}px))`;
+                if (data.feather > 0) {
+                    const mask = `linear-gradient(to right, transparent 0px, black ${data.feather}px, black calc(100% - ${data.feather}px), transparent 100%), linear-gradient(to bottom, transparent 0px, black ${data.feather}px, black calc(100% - ${data.feather}px), transparent 100%)`;
+                    img.style.webkitMaskImage = mask; img.style.webkitMaskComposite = 'source-in'; img.style.maskImage = mask; img.style.maskComposite = 'intersect';
+                }
+                img.addEventListener('mousedown', (e) => startBgDrag(e, key));
+                pane.appendChild(img);
+            }
+            return pane;
+        }
+
+        function checkClearBtnVisibility() {
+            clearBgBtn.classList.toggle('hidden', !Object.values(backgrounds).some(val => val.url !== null));
+        }
+
+        function clearBg() {
+            backgrounds = DEFAULT_BACKGROUNDS();
+            bgUploadSingle.value = ''; bgUploadBookletLeft.value = ''; bgUploadBookletRight.value = ''; bgUploadBackCenter.value = ''; bgUploadBackSpines.value = '';
+            selectBg(null); renderBackground(); checkClearBtnVisibility();
+        }
+
+        function updateBgPropLabel() {
+            if (!activeBgKey || !bgPropLabel) return;
+            const keyMap = {
+                single: 'bgLabelSingle',
+                bookletLeft: 'bgLabelBookletLeft',
+                bookletRight: 'bgLabelBookletRight',
+                backCenter: 'bgLabelBackCenter',
+                backSpines: 'bgLabelBackSpines'
+            };
+            bgPropLabel.textContent = t(keyMap[activeBgKey] || 'bgLabelDefault');
+        }
+
+        function selectBg(key) {
+            if (key) selectElement(null); 
+            activeBgKey = key;
+            document.querySelectorAll('.bg-draggable').forEach(el => el.classList.remove('active-bg'));
+            if (key) {
+                document.querySelectorAll(`img[data-bg-key="${key}"]`).forEach(el => el.classList.add('active-bg'));
+                bgPropsPanel.classList.remove('hidden'); bgPropsPanel.classList.add('flex');
+                updateBgPropLabel();
+                // Расширяем максимум ползунка масштаба (актуально для узких корешков 6×118мм)
+                const neededMax = Math.max(500, Math.ceil(backgrounds[key].scale * 1.5));
+                bgScaleInput.max = String(neededMax);
+                bgScaleInput.value = backgrounds[key].scale; bgScaleValue.textContent = Math.round(backgrounds[key].scale) + '%';
+                bgFeatherInput.value = backgrounds[key].feather; bgFeatherValue.textContent = backgrounds[key].feather + 'px';
+            } else { bgPropsPanel.classList.add('hidden'); bgPropsPanel.classList.remove('flex'); }
+        }
+
+        function updateBgElements(key) {
+            document.querySelectorAll(`img[data-bg-key="${key}"]`).forEach(img => {
+                img.style.width = `${backgrounds[key].scale}%`; img.style.transform = `translate(calc(-50% + ${backgrounds[key].x}px), calc(-50% + ${backgrounds[key].y}px))`;
+                const feather = backgrounds[key].feather;
+                if (feather > 0) {
+                    const mask = `linear-gradient(to right, transparent 0px, black ${feather}px, black calc(100% - ${feather}px), transparent 100%), linear-gradient(to bottom, transparent 0px, black ${feather}px, black calc(100% - ${feather}px), transparent 100%)`;
+                    img.style.webkitMaskImage = mask; img.style.webkitMaskComposite = 'source-in'; img.style.maskImage = mask; img.style.maskComposite = 'intersect';
+                } else { img.style.webkitMaskImage = 'none'; img.style.maskImage = 'none'; }
+            });
+        }
+
+        let isDraggingBg = false; let dragBgKey = null; let dragBgStartX = 0; let dragBgStartY = 0; let initialBgX = 0; let initialBgY = 0;
+        function startBgDrag(e, key) {
+            if (e.button !== 0) return; isDraggingBg = true; dragBgKey = key; selectBg(key);
+            dragBgStartX = e.clientX; dragBgStartY = e.clientY; initialBgX = backgrounds[key].x; initialBgY = backgrounds[key].y;
+            document.addEventListener('mousemove', dragBg); document.addEventListener('mouseup', stopBgDrag);
+        }
+        function dragBg(e) {
+            if (!isDraggingBg || !dragBgKey) return;
+            backgrounds[dragBgKey].x = initialBgX + (e.clientX - dragBgStartX);
+            backgrounds[dragBgKey].y = initialBgY + (e.clientY - dragBgStartY);
+            updateBgElements(dragBgKey);
+        }
+        function stopBgDrag() { isDraggingBg = false; dragBgKey = null; document.removeEventListener('mousemove', dragBg); document.removeEventListener('mouseup', stopBgDrag); }
+
+        function addToPrintQueue() {
+            if (isTempPrint) { printZone.innerHTML = ''; isTempPrint = false; }
+            document.querySelectorAll('.text-inner[contenteditable="true"]').forEach(el => el.blur());
+            selectElement(null); selectBg(null);
+            printZone.appendChild(cloneTemplateForPrint());
+            printQueueCount++;
+            updatePrintPageRule();
+            updateQueueUI();
+        }
+        function clearPrintQueue() { printZone.innerHTML = ''; printQueueCount = 0; updatePrintPageRule(); updateQueueUI(); }
+        function updateQueueUI() {
+            queueCountUI.textContent = printQueueCount;
+            if (printQueueCount > 0) {
+                clearQueueBtn.classList.remove('hidden'); printBtnText.textContent = t('printSheetCount').replace('{n}', printQueueCount);
+                printBtn.classList.replace('bg-indigo-600', 'bg-emerald-600'); printBtn.classList.replace('hover:bg-indigo-700', 'hover:bg-emerald-700'); 
+            } else {
+                clearQueueBtn.classList.add('hidden'); printBtnText.textContent = t('printLayout');
+                printBtn.classList.replace('bg-emerald-600', 'bg-indigo-600'); printBtn.classList.replace('hover:bg-emerald-700', 'hover:bg-indigo-700');
+            }
+        }
+
+        // --- Работа с масштабируемым текстом ---
+        
+        function createTextElement() {
+            const id = 'text-' + elementCounter++;
+            const data = {
+                id: id,
+                content: t('defaultText'),
+                x: 30, y: 30,
+                width: 250, // Базовая ширина области
+                height: 60, // Базовая высота области
+                color: '#000000',
+                fontWeight: 'normal',
+                fontStyle: 'normal',
+                fontFamily: "'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+                textAlign: 'center',
+                rotation: 0
+            };
+            textElements.push(data);
+            renderTextElement(data);
+            selectElement(id);
+        }
+
+        function renderTextElement(data) {
+            // Внешний блок-обертка (управляет границами)
+            const wrapper = document.createElement('div');
+            wrapper.id = data.id;
+            wrapper.className = 'text-element';
+            
+            // Задаем физические размеры и позицию обертке
+            wrapper.style.left = `${data.x}px`;
+            wrapper.style.top = `${data.y}px`;
+            wrapper.style.width = `${data.width}px`;
+            wrapper.style.height = `${data.height}px`;
+            wrapper.style.transform = `rotate(${data.rotation}deg)`;
+
+            // Внутренний редактируемый блок (контент)
+            const inner = document.createElement('div');
+            inner.className = 'text-inner';
+            inner.innerHTML = sanitizeHtml(data.content); // Безопасное HTML с поддержкой форматирования
+            
+            // Базовые стили, которые можно переопределить через панель
+            inner.style.fontFamily = data.fontFamily;
+            inner.style.color = data.color;
+            inner.style.fontWeight = data.fontWeight;
+            inner.style.fontStyle = data.fontStyle;
+            inner.style.textAlign = data.textAlign;
+
+            wrapper.appendChild(inner);
+
+            // Создаем маркеры (handles) для изменения размеров обертки
+            const handles = ['nw', 'ne', 'sw', 'se', 'n', 's', 'e', 'w'];
+            handles.forEach(pos => {
+                const h = document.createElement('div');
+                h.className = `resize-handle ${pos}`;
+                // Слушатель растягивания рамки
+                h.addEventListener('mousedown', (e) => startResizeText(e, data.id, pos));
+                wrapper.appendChild(h);
+            });
+
+            // Двойной клик -> режим редактирования
+            wrapper.addEventListener('dblclick', (e) => {
+                e.stopPropagation();
+                inner.contentEditable = "true";
+                inner.focus();
+                
+                // Перемещаем курсор в конец текста
+                const range = document.createRange();
+                range.selectNodeContents(inner);
+                range.collapse(false);
+                const sel = window.getSelection();
+                sel.removeAllRanges();
+                sel.addRange(range);
+            });
+
+            // Завершение редактирования
+            inner.addEventListener('blur', () => {
+                if (inner.contentEditable === "true") {
+                    clearTimeout(fitTimers.get(data.id));
+                    inner.contentEditable = "false";
+                    const clean = sanitizeHtml(inner.innerHTML);
+                    inner.innerHTML = clean;
+                    data.content = clean; // Сохраняем безопасный HTML
+                    fitTextToBox(data.id); // Подгоняем размер, если текста стало больше
+                }
+            });
+
+            // Отложенный пересчет при вводе (без дёргания курсора на каждое нажатие)
+            inner.addEventListener('input', () => {
+                data.content = inner.innerHTML;
+                clearTimeout(fitTimers.get(data.id));
+                fitTimers.set(data.id, setTimeout(() => fitTextToBox(data.id), 120));
+            });
+
+            // Нажатие на обертку для выделения/перетаскивания (исключая маркеры)
+            wrapper.addEventListener('mousedown', (e) => {
+                if (inner.contentEditable === "true" || e.target.classList.contains('resize-handle')) return;
+                startDragText(e, data.id);
+            });
+            
+            wrapper.addEventListener('click', (e) => {
+                e.stopPropagation(); 
+                if (inner.contentEditable !== "true") selectElement(data.id);
+            });
+
+            elementsLayer.appendChild(wrapper);
+            
+            // Первоначальная подгонка текста под размер области
+            setTimeout(() => fitTextToBox(data.id), 10);
+        }
+
+        // --- Главная функция масштабирования текста под размер области ---
+        function fitTextToBox(id) {
+            const wrapper = document.getElementById(id);
+            if (!wrapper) return;
+            const inner = wrapper.querySelector('.text-inner');
+            const data = textElements.find(t => t.id === id);
+            
+            // Сбрасываем трансформацию для чистых замеров
+            inner.style.transform = 'none';
+            inner.style.left = '0px';
+            inner.style.top = '0px';
+            
+            const boxWidth = data.width;
+            const boxHeight = data.height;
+            const targetRatio = boxWidth / boxHeight;
+
+            // Бинарный поиск оптимальной ширины текста (word-wrap)
+            // Ищем такую ширину переноса, при которой пропорции текста (width/height) 
+            // максимально совпадают с пропорциями вашей рамки
+            let minW = 20;
+            let maxW = 4000;
+            let bestW = boxWidth;
+            let minDiff = Infinity;
+            
+            for (let i = 0; i < 15; i++) {
+                let midW = (minW + maxW) / 2;
+                inner.style.width = midW + 'px';
+                
+                let contentHeight = inner.offsetHeight;
+                if (contentHeight === 0) break;
+                
+                let currentRatio = midW / contentHeight;
+                let diff = Math.abs(currentRatio - targetRatio);
+                
+                if (diff < minDiff) {
+                    minDiff = diff;
+                    bestW = midW;
+                }
+                
+                if (currentRatio < targetRatio) {
+                    // Текст вытянут по вертикали (слишком узко), надо делать шире
+                    minW = midW;
+                } else {
+                    // Текст вытянут по горизонтали, надо делать уже для появления переносов
+                    maxW = midW;
+                }
+            }
+            
+            // Устанавливаем найденную идеальную ширину для переноса строк
+            inner.style.width = bestW + 'px';
+            const finalWidth = inner.offsetWidth;
+            const finalHeight = inner.offsetHeight;
+            
+            if (finalWidth === 0 || finalHeight === 0) return;
+
+            // Вычисляем финальный масштаб для точного и пропорционального заполнения
+            const scale = Math.min(boxWidth / finalWidth, boxHeight / finalHeight);
+            
+            // Применяем масштаб
+            inner.style.transform = `scale(${scale})`;
+            
+            // Центрируем отмасштабированный контент внутри обертки
+            const scaledWidth = finalWidth * scale;
+            const scaledHeight = finalHeight * scale;
+            const offsetX = (boxWidth - scaledWidth) / 2;
+            const offsetY = (boxHeight - scaledHeight) / 2;
+            
+            inner.style.left = `${offsetX}px`;
+            inner.style.top = `${offsetY}px`;
+        }
+
+        // --- Изменение размера области текста (Ресайз) ---
+        let isResizingText = false;
+        let resizeData = null;
+
+        function startResizeText(e, id, pos) {
+            if (e.button !== 0) return;
+            e.stopPropagation();
+            isResizingText = true;
+            const data = textElements.find(t => t.id === id);
+
+            resizeData = {
+                id, pos,
+                startX: e.clientX, startY: e.clientY,
+                startWidth: data.width, startHeight: data.height,
+                startLeft: data.x, startTop: data.y,
+                startCenterX: data.x + data.width / 2,
+                startCenterY: data.y + data.height / 2,
+                rotation: data.rotation || 0
+            };
+
+            document.addEventListener('mousemove', dragResizeText);
+            document.addEventListener('mouseup', stopResizeText);
+        }
+
+        function dragResizeText(e) {
+            if (!isResizingText || !resizeData) return;
+
+            const dx = e.clientX - resizeData.startX;
+            const dy = e.clientY - resizeData.startY;
+            const data = textElements.find(t => t.id === resizeData.id);
+            const wrapper = document.getElementById(data.id);
+            if (!data || !wrapper) return;
+
+            // Переводим смещение мыши в локальные (неповёрнутые) координаты элемента
+            const rad = (resizeData.rotation * Math.PI) / 180;
+            const cos = Math.cos(rad);
+            const sin = Math.sin(rad);
+            const localDx = dx * cos + dy * sin;
+            const localDy = -dx * sin + dy * cos;
+
+            let dw = 0, dh = 0, signX = 0, signY = 0;
+            if (resizeData.pos.includes('e')) { dw = localDx; signX = 1; }
+            if (resizeData.pos.includes('w')) { dw = -localDx; signX = -1; }
+            if (resizeData.pos.includes('s')) { dh = localDy; signY = 1; }
+            if (resizeData.pos.includes('n')) { dh = -localDy; signY = -1; }
+
+            const newWidth = Math.max(MIN_TEXT_W, resizeData.startWidth + dw);
+            const newHeight = Math.max(MIN_TEXT_H, resizeData.startHeight + dh);
+
+            // Смещаем центр с учётом поворота так, чтобы противоположный край оставался на месте
+            const actualDw = newWidth - resizeData.startWidth;
+            const actualDh = newHeight - resizeData.startHeight;
+            const localShiftX = (signX * actualDw) / 2;
+            const localShiftY = (signY * actualDh) / 2;
+
+            const centerX = resizeData.startCenterX + (localShiftX * cos - localShiftY * sin);
+            const centerY = resizeData.startCenterY + (localShiftX * sin + localShiftY * cos);
+
+            const newLeft = centerX - newWidth / 2;
+            const newTop = centerY - newHeight / 2;
+
+            // Обновляем данные и стили обертки
+            data.width = newWidth;
+            data.height = newHeight;
+            data.x = newLeft;
+            data.y = newTop;
+
+            wrapper.style.width = `${newWidth}px`;
+            wrapper.style.height = `${newHeight}px`;
+            wrapper.style.left = `${newLeft}px`;
+            wrapper.style.top = `${newTop}px`;
+
+            // Сразу же пересчитываем масштаб текста под новые размеры рамки
+            fitTextToBox(data.id);
+        }
+
+        function stopResizeText() {
+            isResizingText = false;
+            resizeData = null;
+            document.removeEventListener('mousemove', dragResizeText);
+            document.removeEventListener('mouseup', stopResizeText);
+        }
+
+        // --- Перетаскивание всего блока ---
+        let isDraggingText = false;
+        let dragTargetText = null;
+        let dragOffsetX = 0; let dragOffsetY = 0;
+
+        function startDragText(e, id) {
+            if (e.button !== 0) return; 
+            isDraggingText = true;
+            dragTargetText = document.getElementById(id);
+            selectElement(id);
+
+            const data = textElements.find(t => t.id === id);
+            const parentRect = elementsLayer.getBoundingClientRect();
+            
+            // Расчет с учетом возможного поворота элемента
+            const mouseX = e.clientX - parentRect.left;
+            const mouseY = e.clientY - parentRect.top;
+            dragOffsetX = mouseX - data.x;
+            dragOffsetY = mouseY - data.y;
+
+            document.addEventListener('mousemove', dragText);
+            document.addEventListener('mouseup', stopDragText);
+        }
+
+        function dragText(e) {
+            if (!isDraggingText || !dragTargetText) return;
+            const parentRect = elementsLayer.getBoundingClientRect();
+            let newX = e.clientX - parentRect.left - dragOffsetX;
+            let newY = e.clientY - parentRect.top - dragOffsetY;
+
+            dragTargetText.style.left = `${newX}px`;
+            dragTargetText.style.top = `${newY}px`;
+
+            const data = textElements.find(t => t.id === dragTargetText.id);
+            if (data) { data.x = newX; data.y = newY; }
+        }
+
+        function stopDragText() {
+            isDraggingText = false;
+            dragTargetText = null;
+            document.removeEventListener('mousemove', dragText);
+            document.removeEventListener('mouseup', stopDragText);
+        }
+
+        // --- UI Панель свойств ---
+        function selectElement(id) {
+            if (id) selectBg(null); 
+            document.querySelectorAll('.text-element').forEach(el => {
+                el.classList.remove('selected');
+                const inner = el.querySelector('.text-inner');
+                if (el.id !== id && inner && inner.contentEditable === "true") inner.blur();
+            });
+            
+            selectedElementId = id;
+            if (id) {
+                const domEl = document.getElementById(id);
+                domEl.classList.add('selected');
+                
+                const data = textElements.find(t => t.id === id);
+                textFontFamilyInput.value = data.fontFamily;
+                textColorInput.value = data.color;
+                
+                updateFormatBtnState(textBoldBtn, data.fontWeight === 'bold');
+                updateFormatBtnState(textItalicBtn, data.fontStyle === 'italic');
+                updateAlignBtnsState(data.textAlign);
+
+                textPropsPanel.classList.remove('hidden'); textPropsPanel.classList.add('flex');
+            } else {
+                textPropsPanel.classList.add('hidden'); textPropsPanel.classList.remove('flex');
+            }
+        }
+
+        function updateFormatBtnState(btn, isActive) {
+            if (isActive) { btn.classList.add('bg-indigo-100', 'border-indigo-400', 'text-indigo-800'); btn.classList.remove('bg-white', 'border-gray-300'); } 
+            else { btn.classList.remove('bg-indigo-100', 'border-indigo-400', 'text-indigo-800'); btn.classList.add('bg-white', 'border-gray-300'); }
+        }
+
+        function updateAlignBtnsState(align) {
+            const btns = { left: textAlignLeftBtn, center: textAlignCenterBtn, right: textAlignRightBtn };
+            Object.keys(btns).forEach(key => updateFormatBtnState(btns[key], align === key));
+        }
+
+        function updateSelectedTextProp() {
+            if (!selectedElementId) return;
+            const data = textElements.find(t => t.id === selectedElementId);
+            const wrapper = document.getElementById(selectedElementId);
+            const inner = wrapper.querySelector('.text-inner');
+
+            data.fontFamily = textFontFamilyInput.value;
+            data.color = textColorInput.value;
+
+            inner.style.fontFamily = data.fontFamily;
+            inner.style.color = data.color;
+            fitTextToBox(data.id); // Пересчет на случай изменения шрифта
+        }
+
+        function toggleTextFormat(propName, activeValue, inactiveValue, btnElement) {
+            if (!selectedElementId) return;
+            const data = textElements.find(t => t.id === selectedElementId);
+            const wrapper = document.getElementById(selectedElementId);
+            const inner = wrapper.querySelector('.text-inner');
+
+            const isCurrentlyActive = data[propName] === activeValue;
+            data[propName] = isCurrentlyActive ? inactiveValue : activeValue;
+            inner.style[propName] = data[propName];
+            
+            updateFormatBtnState(btnElement, !isCurrentlyActive);
+            fitTextToBox(data.id); 
+        }
+
+        function setTextAlignment(align) {
+            if (!selectedElementId) return;
+            const data = textElements.find(t => t.id === selectedElementId);
+            const inner = document.getElementById(selectedElementId).querySelector('.text-inner');
+            data.textAlign = align;
+            inner.style.textAlign = align;
+            updateAlignBtnsState(align);
+            fitTextToBox(data.id);
+        }
+
+        function setTextRotation(deg) {
+            if (!selectedElementId) return;
+            const data = textElements.find(t => t.id === selectedElementId);
+            const wrapper = document.getElementById(selectedElementId);
+            data.rotation = deg;
+            wrapper.style.transform = `rotate(${deg}deg)`;
+        }
+
+        function deleteSelectedElement() {
+            if (!selectedElementId) return;
+            const el = document.getElementById(selectedElementId);
+            if (el) el.remove();
+            textElements = textElements.filter(t => t.id !== selectedElementId);
+            selectElement(null);
+        }
+
+        // --- Сохранение/Загрузка проекта ---
+        function saveProject() {
+            const projectData = { currentType, bgMode, globalBgColor, backgrounds, textElements };
+            const blob = new Blob([JSON.stringify(projectData)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a'); a.href = url; a.download = `cd_box_${currentType}_project.json`;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+        }
+
+        function loadProject(e) {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onerror = () => alert(t('errProjectRead'));
+            reader.onload = (event) => {
+                try {
+                    const data = JSON.parse(event.target.result);
+                    if (!data || typeof data !== 'object') throw new Error('Invalid project format');
+
+                    currentType = templates[data.currentType] ? data.currentType : 'front';
+                    bgMode = (data.bgMode === 'split' || data.bgMode === 'single') ? data.bgMode : 'single';
+                    globalBgColor = typeof data.globalBgColor === 'string' ? data.globalBgColor : '#ffffff';
+
+                    // Безопасное слияние фонов с дефолтной структурой и проверкой data:image/ URL
+                    const mergedBg = DEFAULT_BACKGROUNDS();
+                    if (data.backgrounds && typeof data.backgrounds === 'object') {
+                        Object.keys(mergedBg).forEach(key => {
+                            const src = data.backgrounds[key];
+                            if (src && typeof src === 'object') {
+                                mergedBg[key] = {
+                                    url: isSafeImageDataUrl(src.url) ? src.url : null,
+                                    scale: Number.isFinite(Number(src.scale)) && Number(src.scale) >= 10 ? Number(src.scale) : 100,
+                                    x: Number.isFinite(Number(src.x)) ? Number(src.x) : 0,
+                                    y: Number.isFinite(Number(src.y)) ? Number(src.y) : 0,
+                                    feather: Number.isFinite(Number(src.feather)) ? Math.max(0, Math.min(100, parseInt(src.feather, 10))) : 0
+                                };
+                            }
+                        });
+                    }
+                    backgrounds = mergedBg;
+
+                    // Адаптация старых проектов и санитизация текстовых элементов
+                    const rawElements = Array.isArray(data.textElements) ? data.textElements : [];
+                    textElements = rawElements.map((el, idx) => ({
+                        id: (typeof el.id === 'string' && /^text-\d+$/.test(el.id)) ? el.id : `text-${idx}`,
+                        content: sanitizeHtml(el.content || el.text || t('defaultTextShort')),
+                        x: Number.isFinite(Number(el.x)) ? Number(el.x) : 30,
+                        y: Number.isFinite(Number(el.y)) ? Number(el.y) : 30,
+                        width: (el.width === 'auto' || !Number.isFinite(parseFloat(el.width))) ? 200 : Math.max(MIN_TEXT_W, parseFloat(el.width)),
+                        height: Number.isFinite(parseFloat(el.height)) ? Math.max(MIN_TEXT_H, parseFloat(el.height)) : 60,
+                        color: typeof el.color === 'string' ? el.color : '#000000',
+                        fontWeight: el.fontWeight === 'bold' ? 'bold' : 'normal',
+                        fontStyle: el.fontStyle === 'italic' ? 'italic' : 'normal',
+                        fontFamily: typeof el.fontFamily === 'string' ? el.fontFamily : "'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+                        textAlign: ['left', 'center', 'right'].includes(el.textAlign) ? el.textAlign : 'center',
+                        rotation: Number.isFinite(Number(el.rotation)) ? Number(el.rotation) : 0
+                    }));
+
+                    typeSelect.value = currentType;
+                    const radio = document.querySelector(`input[name="bgMode"][value="${bgMode}"]`);
+                    if (radio) radio.checked = true;
+                    globalBgColorInput.value = globalBgColor;
+                    container.style.backgroundColor = globalBgColor;
+
+                    elementCounter = textElements.length > 0 ? Math.max(...textElements.map(t => parseInt(t.id.split('-')[1], 10) || 0)) + 1 : 0;
+
+                    updateTemplateDimensions();
+                    updateBgUI();
+                    renderBackground();
+                    checkClearBtnVisibility();
+
+                    elementsLayer.innerHTML = '';
+                    textElements.forEach(itemData => renderTextElement(itemData));
+                    selectElement(null); selectBg(null);
+                } catch (error) {
+                    alert(t('errProjectParse'));
+                } finally { projectUploadInput.value = ''; }
+            };
+            reader.readAsText(file);
+        }
+
+        // Запуск приложения
+        init();
+    </script>
+</body>
+</html>

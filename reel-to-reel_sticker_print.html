@@ -1,0 +1,1297 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reel-to-Reel Generator stickers 1100м (190x15 мм)</title>
+    <link rel="icon" type="image/svg+xml"
+        href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E📼%3C/text%3E%3C/svg%3E">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    screens: {
+                        '3xl': '1920px',
+                        '4xl': '2048px',
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:ital,wght@0,400;0,600;0,700;1,400&family=Lora:ital,wght@0,500;0,600;1,400&family=Montserrat:ital,wght@0,400;0,600;0,700;0,800;1,400&family=Oswald:wght@500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,400&family=Roboto+Condensed:ital,wght@0,400;0,700;1,400&display=swap"
+        rel="stylesheet">
+
+    <style>
+        /* Base Theme Styles */
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.25s ease, color 0.25s ease;
+        }
+
+        /* Printable Paper Preview Setup */
+        .a4-page {
+            width: 210mm;
+            min-height: 297mm;
+            padding: 5mm;
+            margin: 0 auto;
+            background: #ffffff;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.25), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            color: #000000;
+            position: relative;
+            box-sizing: border-box;
+        }
+
+        /* Physical Sticker Dimensions (190mm x 15mm exact scale) */
+        .sticker-box {
+            width: 190mm;
+            height: 15mm;
+            box-sizing: border-box;
+            display: flex;
+            align-items: stretch;
+            overflow: hidden;
+            position: relative;
+            margin-bottom: 0;
+            page-break-inside: avoid;
+            break-inside: avoid;
+            user-select: none;
+            transition: all 0.2s ease;
+        }
+
+        /* Rotary Cutter Crop Marks (1mm inset, placed outside the sticker) */
+        .crop-marks-wrapper {
+            position: relative;
+            margin-top: 4mm;
+            margin-bottom: 4mm;
+            display: inline-block;
+            page-break-inside: avoid;
+            break-inside: avoid;
+        }
+
+        .crop-mark {
+            position: absolute;
+            pointer-events: none;
+            z-index: 20;
+            background-color: #000000;
+        }
+
+        /* 1mm INSET Corner Ticks - OUTSIDE the sticker to prevent ink on final cut */
+        .crop-mark-tl-v {
+            top: -3.5mm;
+            left: 1mm;
+            height: 2.5mm;
+            width: var(--crop-weight, 0.3mm);
+        }
+
+        .crop-mark-tl-h {
+            top: 1mm;
+            left: -3.5mm;
+            width: 2.5mm;
+            height: var(--crop-weight, 0.3mm);
+        }
+
+        .crop-mark-tr-v {
+            top: -3.5mm;
+            right: 1mm;
+            height: 2.5mm;
+            width: var(--crop-weight, 0.3mm);
+        }
+
+        .crop-mark-tr-h {
+            top: 1mm;
+            right: -3.5mm;
+            width: 2.5mm;
+            height: var(--crop-weight, 0.3mm);
+        }
+
+        .crop-mark-bl-v {
+            bottom: -3.5mm;
+            left: 1mm;
+            height: 2.5mm;
+            width: var(--crop-weight, 0.3mm);
+        }
+
+        .crop-mark-bl-h {
+            bottom: 1mm;
+            left: -3.5mm;
+            width: 2.5mm;
+            height: var(--crop-weight, 0.3mm);
+        }
+
+        .crop-mark-br-v {
+            bottom: -3.5mm;
+            right: 1mm;
+            height: 2.5mm;
+            width: var(--crop-weight, 0.3mm);
+        }
+
+        .crop-mark-br-h {
+            bottom: 1mm;
+            right: -3.5mm;
+            width: 2.5mm;
+            height: var(--crop-weight, 0.3mm);
+        }
+
+        /* Multi-line Clamp Utility for 15mm height */
+        .text-wrap-2line {
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            word-break: break-word;
+            white-space: normal !important;
+            line-height: 1.15;
+        }
+
+        .text-nowrap-single {
+            white-space: nowrap !important;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            line-height: 1.15;
+        }
+
+        /* Font Family Classes */
+        .font-inter {
+            font-family: 'Inter', sans-serif;
+        }
+
+        .font-montserrat {
+            font-family: 'Montserrat', sans-serif;
+        }
+
+        .font-roboto-condensed {
+            font-family: 'Roboto Condensed', sans-serif;
+        }
+
+        .font-oswald {
+            font-family: 'Oswald', sans-serif;
+        }
+
+        .font-playfair {
+            font-family: 'Playfair Display', serif;
+        }
+
+        .font-lora {
+            font-family: 'Lora', serif;
+        }
+
+        .font-jetbrains {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .font-courier {
+            font-family: 'Courier Prime', monospace;
+        }
+
+        /* Print Media Styles */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 5mm;
+            }
+
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            body {
+                display: block !important;
+                min-height: 0 !important;
+                background: white !important;
+                color: black !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+
+            .no-print {
+                display: none !important;
+            }
+
+            main {
+                display: block !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+
+            section {
+                padding: 0 !important;
+                margin: 0 !important;
+                border: none !important;
+            }
+
+            .print-area {
+                padding: 0 !important;
+                margin: 0 auto !important;
+                box-shadow: none !important;
+                width: 100% !important;
+            }
+
+            .a4-page {
+                width: 100% !important;
+                min-height: auto !important;
+                padding: 0 !important;
+                margin: 0 auto !important;
+                box-shadow: none !important;
+                background: transparent !important;
+            }
+        }
+
+        /* Custom Scrollbars */
+        ::-webkit-scrollbar {
+            width: 7px;
+            height: 7px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(148, 163, 184, 0.1);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #64748b;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+    </style>
+</head>
+
+<body
+    class="bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-h-screen flex flex-col justify-between transition-colors">
+
+    <!-- Top Header -->
+    <header
+        class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700/80 px-4 py-3 sticky top-0 z-50 no-print shadow-sm">
+        <div class="max-w-[1980px] mx-auto flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center space-x-3">
+                <div
+                    class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold text-xl shadow-md shadow-indigo-500/20">
+                    <i class="fa-solid fa-tape"></i>
+                </div>
+                <div>
+                    <h1 class="text-base font-bold leading-tight">Reel-to-Reel Generator stickers (190×15 мм)</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">1100м / 10.5" Tape Reel Spine Generator</p>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-2.5">
+                <!-- Theme Toggle Button -->
+                <button onclick="toggleTheme()"
+                    class="p-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-amber-300 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-600 transition flex items-center gap-1.5"
+                    title="Переключить тему">
+                    <i id="themeIcon" class="fa-solid fa-sun text-amber-300"></i>
+                    <span id="themeText" class="hidden sm:inline text-xs">Светлая</span>
+                </button>
+
+                <div class="h-5 w-px bg-slate-300 dark:bg-slate-700 mx-1"></div>
+
+                <button onclick="addCurrentStickerToList()"
+                    class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold flex items-center gap-2 transition shadow-sm">
+                    <i class="fa-solid fa-plus"></i> Добавить в очередь
+                </button>
+                <button onclick="loadSampleData()"
+                    class="px-3 py-2 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-600 flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-wand-magic-sparkles text-amber-500 dark:text-amber-400"></i> Демо-набор
+                </button>
+                <button onclick="window.print()"
+                    class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold flex items-center gap-2 transition shadow-md shadow-emerald-600/20">
+                    <i class="fa-solid fa-print text-sm"></i> Печать A4
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Grid (Optimized for 2048px displays) -->
+    <main
+        class="max-w-[1980px] mx-auto w-full p-4 md:p-6 flex-grow grid grid-cols-1 lg:grid-cols-12 3xl:grid-cols-12 gap-6">
+
+        <!-- LEFT PANEL: Editor & Styling Settings -->
+        <section class="lg:col-span-5 3xl:col-span-5 space-y-5 no-print">
+
+            <!-- Presets & Layout Toggles -->
+            <div
+                class="bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 rounded-xl p-4 space-y-3 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <label
+                        class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
+                        <i class="fa-solid fa-sliders text-indigo-500"></i> Пресеты стиля
+                    </label>
+                    <span
+                        class="text-[10px] bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded-full font-mono">1100м
+                        / 19.05 см/с</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <button onclick="applyPreset('classic')"
+                        class="px-2 py-1.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded text-xs font-medium transition text-center border border-slate-200 dark:border-slate-600">
+                        📻 Студийный
+                    </button>
+                    <button onclick="applyPreset('vintage')"
+                        class="px-2 py-1.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded text-xs text-amber-800 dark:text-amber-200 font-medium transition text-center border border-slate-200 dark:border-slate-600">
+                        📼 Винтаж
+                    </button>
+                    <button onclick="applyPreset('minimal')"
+                        class="px-2 py-1.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded text-xs font-medium transition text-center border border-slate-200 dark:border-slate-600">
+                        ⚡ Минимал
+                    </button>
+                </div>
+            </div>
+
+            <!-- Sticker Data Form -->
+            <div
+                class="bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 rounded-xl p-4 space-y-4 shadow-sm">
+                <div
+                    class="border-b border-slate-200 dark:border-slate-700 pb-3 flex flex-wrap justify-between items-center gap-2">
+                    <h2 class="text-sm font-bold flex items-center gap-2">
+                        <i class="fa-solid fa-pen-to-square text-indigo-500"></i> Содержимое полей
+                    </h2>
+
+                    <div class="flex items-center gap-4">
+                        <!-- Text Wrapping Switch (ON by default) -->
+                        <label class="inline-flex items-center cursor-pointer"
+                            title="Автоматический перенос текста на 2 строки">
+                            <input type="checkbox" id="lineWrapToggle" checked onchange="updatePreview()"
+                                class="sr-only peer">
+                            <div
+                                class="relative w-8 h-4 bg-slate-300 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-indigo-600">
+                            </div>
+                            <span class="ml-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">Перенос
+                                строк</span>
+                        </label>
+
+                        <!-- Dual Album Preset Toggle -->
+                        <label class="inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="dualAlbumMode" onchange="toggleDualMode()" class="sr-only peer">
+                            <div
+                                class="relative w-8 h-4 bg-slate-300 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-indigo-600">
+                            </div>
+                            <span class="ml-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">2 Альбома</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Field A -->
+                <div class="space-y-2">
+                    <div class="flex justify-between items-center">
+                        <label
+                            class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 flex items-center gap-1">
+                            <span>Поле A</span> <span class="text-slate-500 dark:text-slate-400 font-normal text-[11px]"
+                                id="labelA">(Исполнитель / Альбом)</span>
+                        </label>
+                    </div>
+                    <textarea id="fieldA_text" rows="2" oninput="updatePreview()"
+                        class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none transition resize-none">PINK FLOYD — The Dark Side of the Moon (1973)</textarea>
+
+                    <!-- Typography & Alignment controls for Field A -->
+                    <div class="grid grid-cols-12 gap-1.5 text-xs">
+                        <select id="fieldA_font" onchange="updatePreview()"
+                            class="col-span-4 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-1.5 py-1 text-slate-800 dark:text-slate-200 text-xs">
+                            <option value="font-inter">Inter (Sans)</option>
+                            <option value="font-montserrat">Montserrat (Bold Sans)</option>
+                            <option value="font-roboto-condensed">Roboto Condensed</option>
+                            <option value="font-oswald">Oswald (Narrow)</option>
+                            <option value="font-playfair">Playfair (Serif)</option>
+                            <option value="font-lora">Lora (Classic Serif)</option>
+                            <option value="font-jetbrains">JetBrains Mono</option>
+                            <option value="font-courier">Courier Prime</option>
+                        </select>
+                        <input type="number" id="fieldA_size" value="9" min="5" max="18" onchange="updatePreview()"
+                            oninput="updatePreview()"
+                            class="col-span-2 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-1 py-1 text-slate-800 dark:text-slate-200 text-xs text-center"
+                            title="Размер шрифта (pt)">
+                        <div
+                            class="col-span-3 flex items-center justify-center gap-0.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded p-0.5">
+                            <button onclick="toggleStyle('fieldA', 'bold')" id="btn_fieldA_bold"
+                                class="w-5 h-5 font-bold rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition text-xs">B</button>
+                            <button onclick="toggleStyle('fieldA', 'italic')" id="btn_fieldA_italic"
+                                class="w-5 h-5 italic font-serif rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition text-xs">I</button>
+                        </div>
+                        <div
+                            class="col-span-3 flex items-center justify-center gap-0.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded p-0.5">
+                            <button onclick="setAlign('fieldA', 'left')" id="btn_fieldA_align_left"
+                                class="w-5 h-5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition text-[10px]"
+                                title="Слева"><i class="fa-solid fa-align-left"></i></button>
+                            <button onclick="setAlign('fieldA', 'center')" id="btn_fieldA_align_center"
+                                class="w-5 h-5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition text-[10px]"
+                                title="По центру"><i class="fa-solid fa-align-center"></i></button>
+                            <button onclick="setAlign('fieldA', 'right')" id="btn_fieldA_align_right"
+                                class="w-5 h-5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition text-[10px]"
+                                title="Справа"><i class="fa-solid fa-align-right"></i></button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Field B -->
+                <div class="space-y-2 border-t border-slate-200 dark:border-slate-700/80 pt-3">
+                    <div class="flex justify-between items-center">
+                        <label
+                            class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 flex items-center gap-1">
+                            <span>Поле B</span> <span class="text-slate-500 dark:text-slate-400 font-normal text-[11px]"
+                                id="labelB">(Альбом 2 / Треклист / Детали)</span>
+                        </label>
+                    </div>
+                    <textarea id="fieldB_text" rows="2" oninput="updatePreview()"
+                        class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500 focus:outline-none transition resize-none">Wish You Were Here (1975) | Master Copy @ 19.05 cm/s</textarea>
+
+                    <!-- Typography & Alignment controls for Field B -->
+                    <div class="grid grid-cols-12 gap-1.5 text-xs">
+                        <select id="fieldB_font" onchange="updatePreview()"
+                            class="col-span-4 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-1.5 py-1 text-slate-800 dark:text-slate-200 text-xs">
+                            <option value="font-inter">Inter (Sans)</option>
+                            <option value="font-montserrat">Montserrat</option>
+                            <option value="font-roboto-condensed">Roboto Condensed</option>
+                            <option value="font-oswald">Oswald</option>
+                            <option value="font-playfair">Playfair (Serif)</option>
+                            <option value="font-lora">Lora (Serif)</option>
+                            <option value="font-jetbrains" selected>JetBrains Mono</option>
+                            <option value="font-courier">Courier Prime</option>
+                        </select>
+                        <input type="number" id="fieldB_size" value="8" min="5" max="18" onchange="updatePreview()"
+                            oninput="updatePreview()"
+                            class="col-span-2 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-1 py-1 text-slate-800 dark:text-slate-200 text-xs text-center"
+                            title="Размер шрифта (pt)">
+                        <div
+                            class="col-span-3 flex items-center justify-center gap-0.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded p-0.5">
+                            <button onclick="toggleStyle('fieldB', 'bold')" id="btn_fieldB_bold"
+                                class="w-5 h-5 font-bold rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition text-xs">B</button>
+                            <button onclick="toggleStyle('fieldB', 'italic')" id="btn_fieldB_italic"
+                                class="w-5 h-5 italic font-serif rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition text-xs">I</button>
+                        </div>
+                        <div
+                            class="col-span-3 flex items-center justify-center gap-0.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded p-0.5">
+                            <button onclick="setAlign('fieldB', 'left')" id="btn_fieldB_align_left"
+                                class="w-5 h-5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition text-[10px]"
+                                title="Слева"><i class="fa-solid fa-align-left"></i></button>
+                            <button onclick="setAlign('fieldB', 'center')" id="btn_fieldB_align_center"
+                                class="w-5 h-5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition text-[10px]"
+                                title="По центру"><i class="fa-solid fa-align-center"></i></button>
+                            <button onclick="setAlign('fieldB', 'right')" id="btn_fieldB_align_right"
+                                class="w-5 h-5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition text-[10px]"
+                                title="Справа"><i class="fa-solid fa-align-right"></i></button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Fields A & B Width Ratio Control (±30% Range Rule) -->
+                <div class="space-y-1.5 border-t border-slate-200 dark:border-slate-700/80 pt-3">
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="font-medium text-slate-700 dark:text-slate-300">Баланс ширин Поля A / B:</span>
+                        <span id="ratioDisplay" class="font-mono text-indigo-600 dark:text-indigo-400 font-bold">50% /
+                            50%</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] text-slate-500 font-mono">A-30%</span>
+                        <input type="range" id="widthRatio" min="20" max="80" value="50" oninput="updatePreview()"
+                            class="w-full accent-indigo-600 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer">
+                        <span class="text-[10px] text-slate-500 font-mono">A+30%</span>
+                    </div>
+                    <p class="text-[10px] text-slate-500 dark:text-slate-400 italic">Сдвиг распределения длины полей в
+                        пределах ±30% по ТЗ.</p>
+                </div>
+
+                <!-- Field C (Fixed Width Technical Info) -->
+                <div class="space-y-2 border-t border-slate-200 dark:border-slate-700/80 pt-3">
+                    <label
+                        class="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center justify-between">
+                        <span>Поле C (Фиксированная ширина — Служебная инфо)</span>
+                        <span class="text-[10px] text-slate-500 dark:text-slate-400 font-normal">Фикс: ~38 мм</span>
+                    </label>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[10px] text-slate-500 dark:text-slate-400 block mb-1">Дата
+                                (ДД-ММ-ГГ):</label>
+                            <input type="text" id="fieldC_date" value="21-07-26" placeholder="DD-MM-YY"
+                                oninput="updatePreview()"
+                                class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1 text-xs text-slate-900 dark:text-white font-mono">
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-slate-500 dark:text-slate-400 block mb-1">Шумопонижение DBX /
+                                Dolby:</label>
+                            <select id="fieldC_dbx" onchange="updatePreview()"
+                                class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-900 dark:text-white">
+                                <option value="DBX: OFF">DBX: OFF</option>
+                                <option value="DBX: ON" selected>DBX: ON</option>
+                                <option value="DBX I">DBX Type I</option>
+                                <option value="DBX II">DBX Type II</option>
+                                <option value="DOLBY B">DOLBY B</option>
+                                <option value="DOLBY C">DOLBY C</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="text-[10px] text-slate-500 dark:text-slate-400 block mb-1">Скорость / Тип
+                            ленты:</label>
+                        <input type="text" id="fieldC_speed" value="19.05 cm/s | NAB" oninput="updatePreview()"
+                            class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1 text-xs text-slate-800 dark:text-slate-200 font-mono">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Visual Style, Borders, Colors -->
+            <div
+                class="bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 rounded-xl p-4 space-y-4 shadow-sm">
+                <h2
+                    class="text-sm font-bold border-b border-slate-200 dark:border-slate-700 pb-2 flex items-center gap-2">
+                    <i class="fa-solid fa-palette text-indigo-500"></i> Границы, Цвета и Оформление
+                </h2>
+
+                <div class="grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                        <label class="text-slate-700 dark:text-slate-300 block mb-1 font-medium">Скругление
+                            углов:</label>
+                        <select id="border_radius" onchange="updatePreview()"
+                            class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1.5 text-slate-800 dark:text-slate-200">
+                            <option value="0px">Прямые (0 мм)</option>
+                            <option value="2mm" selected>Легкое (2 мм)</option>
+                            <option value="3.5mm">Среднее (3.5 мм)</option>
+                            <option value="5mm">Закругленное (5 мм)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-slate-700 dark:text-slate-300 block mb-1 font-medium">Рамка наклейки:</label>
+                        <select id="border_style" onchange="updatePreview()"
+                            class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1.5 text-slate-800 dark:text-slate-200">
+                            <option value="1px solid #000000" selected>Черная тонкая (1px)</option>
+                            <option value="2px solid #000000">Черная толстая (2px)</option>
+                            <option value="1px solid #64748b">Серая эстетичная</option>
+                            <option value="1px dashed #000000">Пунктирная</option>
+                            <option value="none">Без внешней рамки</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                        <label class="text-slate-700 dark:text-slate-300 block mb-1 font-medium">Внутренние
+                            разделители:</label>
+                        <select id="inner_divider" onchange="updatePreview()"
+                            class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1.5 text-slate-800 dark:text-slate-200">
+                            <option value="1px solid #000000" selected>Сплошные линии</option>
+                            <option value="1px dashed #000000">Пунктирные линии</option>
+                            <option value="1px solid #cbd5e1">Светло-серые</option>
+                            <option value="none">Без разделителей</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-slate-700 dark:text-slate-300 block mb-1 font-medium">Расположение Поля
+                            C:</label>
+                        <select id="fieldC_position" onchange="updatePreview()"
+                            class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1.5 text-slate-800 dark:text-slate-200">
+                            <option value="right" selected>Справа (Классика)</option>
+                            <option value="left">Слева</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Colors & Background Tint -->
+                <div class="space-y-2 border-t border-slate-200 dark:border-slate-700/80 pt-3">
+                    <label class="text-xs font-semibold text-slate-700 dark:text-slate-300 block">Фон и цветность
+                        полей:</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <span class="text-[10px] text-slate-500 dark:text-slate-400 block mb-1">Поле A:</span>
+                            <input type="color" id="bg_fieldA" value="#ffffff" onchange="updatePreview()"
+                                class="w-full h-8 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded cursor-pointer p-0.5">
+                        </div>
+                        <div>
+                            <span class="text-[10px] text-slate-500 dark:text-slate-400 block mb-1">Поле B:</span>
+                            <input type="color" id="bg_fieldB" value="#f8fafc" onchange="updatePreview()"
+                                class="w-full h-8 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded cursor-pointer p-0.5">
+                        </div>
+                        <div>
+                            <span class="text-[10px] text-slate-500 dark:text-slate-400 block mb-1">Поле C:</span>
+                            <input type="color" id="bg_fieldC" value="#e2e8f0" onchange="updatePreview()"
+                                class="w-full h-8 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded cursor-pointer p-0.5">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Rotary Cutter Crop Marks Controls -->
+                <div class="space-y-3 border-t border-slate-200 dark:border-slate-700/80 pt-3">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                            <i class="fa-solid fa-scissors text-indigo-500"></i>
+                            <span>Метки для реза (Внутрь -1 мм)</span>
+                        </label>
+                        <label class="inline-flex items-center cursor-pointer"
+                            title="Включить/выключить направляющие реза">
+                            <input type="checkbox" id="cropMarksToggle" checked onchange="updatePreview()"
+                                class="sr-only peer">
+                            <div
+                                class="relative w-8 h-4 bg-slate-300 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-indigo-600">
+                            </div>
+                        </label>
+                    </div>
+
+                    <div class="grid grid-cols-1 gap-2 text-xs">
+                        <div>
+                            <label class="text-[10px] text-slate-500 dark:text-slate-400 block mb-1">Толщина линии
+                                меток:</label>
+                            <select id="cropMarkWeight" onchange="updatePreview()"
+                                class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200">
+                                <option value="0.3mm" selected>0.3 мм (Стандарт)</option>
+                                <option value="0.15mm">0.15 мм (Тонко)</option>
+                                <option value="0.5mm">0.5 мм (Четко)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <p class="text-[10px] text-slate-500 dark:text-slate-400 italic">
+                        Метки смещены на 1 мм внутрь контура (для среза границы), но физически вынесены наружу макета,
+                        чтобы после реза на наклейке гарантированно не оставалось чернил.
+                    </p>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- RIGHT PANEL: Live Single Preview & Printable A4 Sheet -->
+        <section class="lg:col-span-7 3xl:col-span-7 space-y-5 print:space-y-0 print:block">
+            <!-- Live Working Sticker Preview -->
+            <div
+                class="bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 rounded-xl p-4 space-y-3 shadow-sm no-print">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-bold flex items-center gap-2 text-slate-800 dark:text-slate-100">
+                        <i class="fa-solid fa-eye text-indigo-500"></i> Предпросмотр текущей наклейки
+                    </h2>
+                    <span class="text-[11px] text-slate-500 dark:text-slate-400 font-mono">190 × 15 мм (Масштаб
+                        1:1)</span>
+                </div>
+
+                <div
+                    class="p-4 bg-slate-100 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-center overflow-x-auto min-h-[80px]">
+                    <div id="singlePreviewContainer"></div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <p class="text-xs text-slate-500 dark:text-slate-400">
+                        Отрисовка с выносными метками реза (1 мм внутрь).
+                    </p>
+                    <div class="flex items-center gap-2">
+                        <button onclick="addCurrentStickerToList()"
+                            class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition shadow-sm">
+                            <i class="fa-solid fa-plus"></i> Добавить в A4
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Printable A4 Paper Sheet Preview -->
+            <div
+                class="bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 rounded-xl p-4 space-y-3 shadow-sm print:bg-transparent print:border-none print:shadow-none print:p-0 print:m-0">
+                <div
+                    class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-700 no-print">
+                    <div>
+                        <h2 class="text-sm font-bold flex items-center gap-2 text-slate-800 dark:text-slate-100">
+                            <i class="fa-solid fa-file-lines text-indigo-500"></i> Макет листа A4 для печати
+                            <span id="queueCount"
+                                class="text-[10px] font-mono font-normal bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 px-2 py-0.5 rounded-full">0 шт.</span>
+                        </h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Экономное размещение наклеек сверху вниз
+                            (A4 Portrait, рез 1 мм внутрь → ~188×13 мм)</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="duplicateLastSticker()"
+                            class="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-medium border border-slate-300 dark:border-slate-600 flex items-center gap-1 transition">
+                            <i class="fa-solid fa-copy"></i> Дублировать
+                        </button>
+                        <button onclick="clearStickerQueue()"
+                            class="px-2.5 py-1.5 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-300 rounded-lg text-xs font-medium border border-rose-200 dark:border-rose-800 flex items-center gap-1 transition">
+                            <i class="fa-solid fa-trash"></i> Очистить
+                        </button>
+                    </div>
+                </div>
+
+                <div
+                    class="overflow-x-auto py-2 flex justify-center bg-slate-200/50 dark:bg-slate-950/60 rounded-xl border border-slate-200 dark:border-slate-800 print:overflow-visible print:block print:bg-transparent print:border-none print:p-0 print:m-0">
+                    <div class="a4-page print-area">
+                        <div id="stickersList"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer
+        class="bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700/80 py-3 text-center text-xs text-slate-500 dark:text-slate-400 no-print">
+        <p>Макет торцевой наклейки катушек 1100м (Размер: 190мм × 15мм) | Печать в масштабе 100% на A4 Portrait</p>
+    </footer>
+
+    <script>
+        // Default sample texts for dual mode toggle safety check
+        const DEFAULT_SINGLE_A = 'PINK FLOYD — The Dark Side of the Moon (1973)';
+        const DEFAULT_SINGLE_B = 'Wish You Were Here (1975) | Master Copy @ 19.05 cm/s';
+        const DEFAULT_DUAL_A = '1. DEEP PURPLE — Machine Head (1972)';
+        const DEFAULT_DUAL_B = '2. RAINBOW — Rising (1976) [@ 46:30]';
+
+        const STORAGE_THEME_KEY = 'r2r_sticker_theme';
+        const STORAGE_QUEUE_KEY = 'r2r_sticker_queue';
+        const STICKERS_PER_A4 = 12;
+
+        // State variables
+        let stylesState = {
+            fieldA: { bold: true, italic: false, align: 'left' },
+            fieldB: { bold: false, italic: false, align: 'left' }
+        };
+
+        // Sticker Queue Array: [{ id, data }]
+        let stickerQueue = [];
+        let lastCropKey = '';
+
+        // Initial setup on DOM ready (no need to wait for external fonts/CDNs)
+        document.addEventListener('DOMContentLoaded', function () {
+            let savedTheme = null;
+            try {
+                savedTheme = localStorage.getItem(STORAGE_THEME_KEY);
+            } catch (e) {}
+
+            if (savedTheme === 'light') {
+                setTheme(false);
+            } else if (savedTheme === 'dark') {
+                setTheme(true);
+            } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+                setTheme(false);
+            } else {
+                setTheme(true);
+            }
+
+            syncStyleButtons();
+            updateAlignButtons('fieldA');
+            updateAlignButtons('fieldB');
+
+            const restored = loadQueueFromStorage();
+            updatePreview();
+            if (!restored) {
+                loadSampleData();
+            } else {
+                renderStickerSheet();
+            }
+        });
+
+        // Escape HTML special characters to prevent broken markup or injection
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // Persist queue in localStorage
+        function saveQueueToStorage() {
+            try {
+                localStorage.setItem(STORAGE_QUEUE_KEY, JSON.stringify(stickerQueue));
+            } catch (e) {}
+        }
+
+        function loadQueueFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_QUEUE_KEY);
+                if (!raw) return false;
+                const parsed = JSON.parse(raw);
+                if (!Array.isArray(parsed)) return false;
+                stickerQueue = parsed.filter(item => item && typeof item === 'object' && item.data);
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        // Theme Switcher Logic
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.contains('dark');
+            setTheme(!isDark);
+        }
+
+        function setTheme(isDark) {
+            const icon = document.getElementById('themeIcon');
+            const text = document.getElementById('themeText');
+            if (isDark) {
+                document.documentElement.classList.add('dark');
+                icon.className = 'fa-solid fa-sun text-amber-300';
+                text.innerText = 'Светлая';
+            } else {
+                document.documentElement.classList.remove('dark');
+                icon.className = 'fa-solid fa-moon text-slate-700';
+                text.innerText = 'Темная';
+            }
+            try {
+                localStorage.setItem(STORAGE_THEME_KEY, isDark ? 'dark' : 'light');
+            } catch (e) {}
+        }
+
+        // Toggle Dual Album Mode (preserves custom user text)
+        function toggleDualMode() {
+            const isDual = document.getElementById('dualAlbumMode').checked;
+            const labelA = document.getElementById('labelA');
+            const labelB = document.getElementById('labelB');
+            const textAEl = document.getElementById('fieldA_text');
+            const textBEl = document.getElementById('fieldB_text');
+
+            if (isDual) {
+                labelA.innerText = '(Альбом 1 / Исполнитель 1)';
+                labelB.innerText = '(Альбом 2 / Исполнитель 2)';
+                if (!textAEl.value.trim() || textAEl.value === DEFAULT_SINGLE_A) {
+                    textAEl.value = DEFAULT_DUAL_A;
+                }
+                if (!textBEl.value.trim() || textBEl.value === DEFAULT_SINGLE_B) {
+                    textBEl.value = DEFAULT_DUAL_B;
+                }
+            } else {
+                labelA.innerText = '(Исполнитель / Альбом)';
+                labelB.innerText = '(Альбом 2 / Треклист / Детали)';
+                if (!textAEl.value.trim() || textAEl.value === DEFAULT_DUAL_A) {
+                    textAEl.value = DEFAULT_SINGLE_A;
+                }
+                if (!textBEl.value.trim() || textBEl.value === DEFAULT_DUAL_B) {
+                    textBEl.value = DEFAULT_SINGLE_B;
+                }
+            }
+            updatePreview();
+        }
+
+        // Sync Bold / Italic button visuals with stylesState
+        function syncStyleButtons() {
+            ['fieldA', 'fieldB'].forEach(f => {
+                ['bold', 'italic'].forEach(s => {
+                    const btn = document.getElementById(`btn_${f}_${s}`);
+                    if (!btn) return;
+                    if (stylesState[f][s]) {
+                        btn.classList.add('bg-indigo-600', 'text-white');
+                        btn.classList.remove('bg-slate-50', 'dark:bg-slate-900', 'text-slate-700', 'dark:text-slate-300');
+                    } else {
+                        btn.classList.remove('bg-indigo-600', 'text-white');
+                        btn.classList.add('text-slate-700', 'dark:text-slate-300');
+                    }
+                });
+            });
+        }
+
+        // Toggle Font Styles (Bold / Italic)
+        function toggleStyle(field, style) {
+            stylesState[field][style] = !stylesState[field][style];
+            syncStyleButtons();
+            updatePreview();
+        }
+
+        // Set alignment for Field A / B
+        function setAlign(field, alignValue) {
+            stylesState[field].align = alignValue;
+            updateAlignButtons(field);
+            updatePreview();
+        }
+
+        function updateAlignButtons(field) {
+            ['left', 'center', 'right'].forEach(a => {
+                const btn = document.getElementById(`btn_${field}_align_${a}`);
+                if (!btn) return;
+                if (stylesState[field].align === a) {
+                    btn.classList.add('bg-indigo-600', 'text-white');
+                    btn.classList.remove('text-slate-700', 'dark:text-slate-300');
+                } else {
+                    btn.classList.remove('bg-indigo-600', 'text-white');
+                    btn.classList.add('text-slate-700', 'dark:text-slate-300');
+                }
+            });
+        }
+
+        // Format HTML text safely and convert linebreaks \n into <br>
+        function formatTextWithBreaks(str) {
+            if (!str) return '';
+            return escapeHtml(str).replace(/\r?\n/g, '<br>');
+        }
+
+        // Wrap sticker in 1mm inset crop marks for ruler & rotary cutter
+        function wrapWithCropMarks(stickerHtml) {
+            const toggleEl = document.getElementById('cropMarksToggle');
+            const showMarks = toggleEl ? toggleEl.checked : true;
+            if (!showMarks) {
+                return `<div class="crop-marks-wrapper">${stickerHtml}</div>`;
+            }
+
+            const weight = document.getElementById('cropMarkWeight') ? document.getElementById('cropMarkWeight').value : '0.3mm';
+            const styleAttr = `--crop-weight: ${weight};`;
+
+            const marksHTML = `
+                <div class="crop-mark crop-mark-tl-v"></div>
+                <div class="crop-mark crop-mark-tl-h"></div>
+                <div class="crop-mark crop-mark-tr-v"></div>
+                <div class="crop-mark crop-mark-tr-h"></div>
+                <div class="crop-mark crop-mark-bl-v"></div>
+                <div class="crop-mark crop-mark-bl-h"></div>
+                <div class="crop-mark crop-mark-br-v"></div>
+                <div class="crop-mark crop-mark-br-h"></div>
+            `;
+
+            return `
+                <div class="crop-marks-wrapper" style="${styleAttr}">
+                    ${marksHTML}
+                    ${stickerHtml}
+                </div>
+            `;
+        }
+
+        // Read current editor values into a plain serializable object
+        function getCurrentStickerData() {
+            const getVal = (id, fallback = '') => {
+                const el = document.getElementById(id);
+                return el ? el.value : fallback;
+            };
+            const getChecked = (id, fallback = true) => {
+                const el = document.getElementById(id);
+                return el ? el.checked : fallback;
+            };
+            const clampSize = (val, fallback) => {
+                const n = parseFloat(val);
+                if (Number.isNaN(n)) return fallback;
+                return Math.min(18, Math.max(5, n));
+            };
+
+            return {
+                fieldA_text: getVal('fieldA_text'),
+                fieldA_font: getVal('fieldA_font', 'font-inter'),
+                fieldA_size: String(clampSize(getVal('fieldA_size', '9'), 9)),
+                fieldA_bold: stylesState.fieldA.bold,
+                fieldA_italic: stylesState.fieldA.italic,
+                fieldA_align: stylesState.fieldA.align,
+
+                fieldB_text: getVal('fieldB_text'),
+                fieldB_font: getVal('fieldB_font', 'font-jetbrains'),
+                fieldB_size: String(clampSize(getVal('fieldB_size', '8'), 8)),
+                fieldB_bold: stylesState.fieldB.bold,
+                fieldB_italic: stylesState.fieldB.italic,
+                fieldB_align: stylesState.fieldB.align,
+
+                lineWrap: getChecked('lineWrapToggle', true),
+                widthRatio: getVal('widthRatio', '50'),
+
+                fieldC_date: getVal('fieldC_date'),
+                fieldC_dbx: getVal('fieldC_dbx', 'DBX: ON'),
+                fieldC_speed: getVal('fieldC_speed', '19.05 cm/s'),
+
+                border_radius: getVal('border_radius', '2mm'),
+                border_style: getVal('border_style', '1px solid #000000'),
+                inner_divider: getVal('inner_divider', '1px solid #000000'),
+                fieldC_position: getVal('fieldC_position', 'right'),
+
+                bg_fieldA: getVal('bg_fieldA', '#ffffff'),
+                bg_fieldB: getVal('bg_fieldB', '#f8fafc'),
+                bg_fieldC: getVal('bg_fieldC', '#e2e8f0'),
+            };
+        }
+
+        // Build HTML string for sticker from a data object (or current form)
+        function generateStickerHTML(dataOverride = null) {
+            const data = dataOverride || getCurrentStickerData();
+
+            // Clamp ratio to [20, 80] and distribute remaining width via flex
+            const rawRatio = parseInt(data.widthRatio, 10);
+            const ratioA = Number.isNaN(rawRatio) ? 50 : Math.min(80, Math.max(20, rawRatio));
+            const ratioB = 100 - ratioA;
+
+            const clampSize = (val, fallback) => {
+                const n = parseFloat(val);
+                if (Number.isNaN(n)) return fallback;
+                return Math.min(18, Math.max(5, n));
+            };
+            const sizeA = clampSize(data.fieldA_size, 9);
+            const sizeB = clampSize(data.fieldB_size, 8);
+
+            // Construct style strings
+            const fontStyleA = `${data.fieldA_bold ? 'font-weight: 700;' : 'font-weight: 400;'} ${data.fieldA_italic ? 'font-style: italic;' : ''} font-size: ${sizeA}pt;`;
+            const fontStyleB = `${data.fieldB_bold ? 'font-weight: 700;' : 'font-weight: 400;'} ${data.fieldB_italic ? 'font-style: italic;' : ''} font-size: ${sizeB}pt;`;
+
+            const dividerStyle = data.inner_divider !== 'none' ? `border-right: ${data.inner_divider};` : '';
+            const dividerLeftStyle = data.inner_divider !== 'none' ? `border-left: ${data.inner_divider};` : '';
+
+            // Line wrap CSS class
+            const wrapClass = data.lineWrap !== false ? 'text-wrap-2line' : 'text-nowrap-single';
+
+            const alignA = data.fieldA_align || 'left';
+            const alignB = data.fieldB_align || 'left';
+
+            const safeDate = escapeHtml(data.fieldC_date || '');
+            const safeDbx = escapeHtml(data.fieldC_dbx || '');
+            const safeSpeed = escapeHtml(data.fieldC_speed || '');
+
+            // Section C HTML Content (Date, DBX badge, Speed) with 1.5mm vertical inset clearance
+            const fieldC_HTML = `
+                <div style="width: 38mm; flex-shrink: 0; box-sizing: border-box; background-color: ${data.bg_fieldC}; ${data.fieldC_position === 'right' ? dividerLeftStyle : dividerStyle} padding: 1.5mm 2mm; display: flex; flex-direction: column; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 6.5pt; line-height: 1.15; color: #000;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 1mm; font-weight: 700;">
+                        <span>${safeDate}</span>
+                        ${safeDbx ? `<span style="background: #000; color: #fff; padding: 0 2px; border-radius: 2px; font-size: 5.5pt; line-height: 1.1; white-space: nowrap;">${safeDbx}</span>` : ''}
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 6pt; color: #334155; font-weight: 600;">
+                        <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${safeSpeed}</span>
+                    </div>
+                </div>
+            `;
+
+            // Main Field A HTML
+            const formattedTextA = formatTextWithBreaks(data.fieldA_text);
+            const fieldA_HTML = `
+                <div class="${data.fieldA_font}" style="flex: ${ratioA} 1 0%; min-width: 0; box-sizing: border-box; background-color: ${data.bg_fieldA}; ${dividerStyle} padding: 1.5mm 2mm; display: flex; align-items: center; overflow: hidden; color: #000; ${fontStyleA}">
+                    <span class="${wrapClass}" style="width: 100%; text-align: ${alignA};" title="${escapeHtml(data.fieldA_text || '')}">${formattedTextA}</span>
+                </div>
+            `;
+
+            // Main Field B HTML
+            const formattedTextB = formatTextWithBreaks(data.fieldB_text);
+            const fieldB_HTML = `
+                <div class="${data.fieldB_font}" style="flex: ${ratioB} 1 0%; min-width: 0; box-sizing: border-box; background-color: ${data.bg_fieldB}; padding: 1.5mm 2mm; display: flex; align-items: center; overflow: hidden; color: #000; ${fontStyleB}">
+                    <span class="${wrapClass}" style="width: 100%; text-align: ${alignB};" title="${escapeHtml(data.fieldB_text || '')}">${formattedTextB}</span>
+                </div>
+            `;
+
+            // Assemble layout depending on Field C position
+            let bodyFields = '';
+            if (data.fieldC_position === 'right') {
+                bodyFields = `${fieldA_HTML}${fieldB_HTML}${fieldC_HTML}`;
+            } else {
+                bodyFields = `${fieldC_HTML}${fieldA_HTML}${fieldB_HTML}`;
+            }
+
+            return `
+                <div class="sticker-box" style="border: ${data.border_style}; border-radius: ${data.border_radius};">
+                    ${bodyFields}
+                </div>
+            `;
+        }
+
+        // Update live preview in real time
+        function updatePreview() {
+            // Update ratio label
+            const widthRatioEl = document.getElementById('widthRatio');
+            const ratioDisplay = document.getElementById('ratioDisplay');
+            if (widthRatioEl && ratioDisplay) {
+                const val = parseInt(widthRatioEl.value, 10);
+                ratioDisplay.innerText = `${val}% / ${100 - val}%`;
+            }
+
+            // Single Preview Render with 1mm Rotary Cut Crop Marks
+            const singleContainer = document.getElementById('singlePreviewContainer');
+            if (singleContainer) {
+                singleContainer.innerHTML = wrapWithCropMarks(generateStickerHTML());
+            }
+
+            // Only re-render A4 queue when showing the live draft or when crop mark options changed
+            const showMarks = document.getElementById('cropMarksToggle')?.checked ?? true;
+            const weight = document.getElementById('cropMarkWeight')?.value ?? '0.3mm';
+            const cropKey = `${showMarks}:${weight}`;
+            if (stickerQueue.length === 0 || cropKey !== lastCropKey) {
+                lastCropKey = cropKey;
+                renderStickerSheet();
+            }
+        }
+
+        // Add sticker to A4 Queue
+        function addCurrentStickerToList() {
+            stickerQueue.push({
+                id: Date.now() + Math.random(),
+                data: getCurrentStickerData()
+            });
+            saveQueueToStorage();
+            renderStickerSheet();
+        }
+
+        // Render queue on Printable A4 Sheet
+        function renderStickerSheet() {
+            const listEl = document.getElementById('stickersList');
+            const countEl = document.getElementById('queueCount');
+            if (!listEl) return;
+
+            if (countEl) {
+                const count = stickerQueue.length;
+                if (count === 0) {
+                    countEl.innerText = 'черновик';
+                } else {
+                    const pages = Math.ceil(count / STICKERS_PER_A4);
+                    countEl.innerText = `${count} шт. · ${pages} стр. A4`;
+                }
+            }
+
+            if (stickerQueue.length === 0) {
+                // Show current working sticker as active item
+                listEl.innerHTML = `
+                    <div class="flex justify-center">
+                        ${wrapWithCropMarks(generateStickerHTML())}
+                    </div>
+                    <div class="text-center py-6 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-lg my-4 no-print">
+                        <p class="text-xs text-slate-500 dark:text-slate-400 font-medium">Нажмите <strong>«Добавить в очередь»</strong>, чтобы сформировать список наклеек для печати на А4.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            let html = '';
+            stickerQueue.forEach((item, index) => {
+                const stickerHtml = generateStickerHTML(item.data);
+                html += `
+                    <div class="relative group flex justify-center">
+                        ${wrapWithCropMarks(stickerHtml)}
+                        <button onclick="removeSticker(${index})" class="no-print absolute right-1 -top-2.5 w-5 h-5 bg-rose-600 hover:bg-rose-700 text-white rounded-full text-[10px] leading-none flex items-center justify-center opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition shadow z-30" title="Удалить наклейку" aria-label="Удалить наклейку">
+                            ✕
+                        </button>
+                    </div>
+                `;
+            });
+
+            listEl.innerHTML = html;
+        }
+
+        // Duplicate last sticker in list
+        function duplicateLastSticker() {
+            if (stickerQueue.length > 0) {
+                const last = stickerQueue[stickerQueue.length - 1];
+                stickerQueue.push({
+                    id: Date.now() + Math.random(),
+                    data: { ...last.data }
+                });
+                saveQueueToStorage();
+                renderStickerSheet();
+            } else {
+                addCurrentStickerToList();
+            }
+        }
+
+        // Remove single sticker from queue
+        function removeSticker(index) {
+            stickerQueue.splice(index, 1);
+            saveQueueToStorage();
+            renderStickerSheet();
+        }
+
+        // Clear all stickers
+        function clearStickerQueue() {
+            stickerQueue = [];
+            saveQueueToStorage();
+            renderStickerSheet();
+        }
+
+        // Apply presets (explicitly resets all style & alignment flags)
+        function applyPreset(type) {
+            if (type === 'classic') {
+                document.getElementById('fieldA_font').value = 'font-inter';
+                document.getElementById('fieldA_size').value = '9';
+                stylesState.fieldA = { bold: true, italic: false, align: 'left' };
+
+                document.getElementById('fieldB_font').value = 'font-jetbrains';
+                document.getElementById('fieldB_size').value = '8';
+                stylesState.fieldB = { bold: false, italic: false, align: 'left' };
+
+                document.getElementById('border_radius').value = '2mm';
+                document.getElementById('border_style').value = '1px solid #000000';
+                document.getElementById('inner_divider').value = '1px solid #000000';
+
+                document.getElementById('bg_fieldA').value = '#ffffff';
+                document.getElementById('bg_fieldB').value = '#f8fafc';
+                document.getElementById('bg_fieldC').value = '#e2e8f0';
+            } else if (type === 'vintage') {
+                document.getElementById('fieldA_font').value = 'font-playfair';
+                document.getElementById('fieldA_size').value = '10';
+                stylesState.fieldA = { bold: true, italic: true, align: 'left' };
+
+                document.getElementById('fieldB_font').value = 'font-lora';
+                document.getElementById('fieldB_size').value = '8';
+                stylesState.fieldB = { bold: false, italic: false, align: 'left' };
+
+                document.getElementById('border_radius').value = '0px';
+                document.getElementById('border_style').value = '2px solid #000000';
+                document.getElementById('inner_divider').value = '1px solid #000000';
+
+                document.getElementById('bg_fieldA').value = '#fef3c7';
+                document.getElementById('bg_fieldB').value = '#fffbeb';
+                document.getElementById('bg_fieldC').value = '#fde68a';
+            } else if (type === 'minimal') {
+                document.getElementById('fieldA_font').value = 'font-montserrat';
+                document.getElementById('fieldA_size').value = '8';
+                stylesState.fieldA = { bold: true, italic: false, align: 'left' };
+
+                document.getElementById('fieldB_font').value = 'font-inter';
+                document.getElementById('fieldB_size').value = '8';
+                stylesState.fieldB = { bold: false, italic: false, align: 'left' };
+
+                document.getElementById('border_radius').value = '3.5mm';
+                document.getElementById('border_style').value = '1px solid #64748b';
+                document.getElementById('inner_divider').value = '1px solid #cbd5e1';
+
+                document.getElementById('bg_fieldA').value = '#ffffff';
+                document.getElementById('bg_fieldB').value = '#ffffff';
+                document.getElementById('bg_fieldC').value = '#f1f5f9';
+            }
+
+            syncStyleButtons();
+            updateAlignButtons('fieldA');
+            updateAlignButtons('fieldB');
+            updatePreview();
+        }
+
+        // Load complete sample dataset into queue using current visual settings
+        function loadSampleData() {
+            const base = getCurrentStickerData();
+            stickerQueue = [];
+
+            const sampleTapes = [
+                {
+                    a: "1. PINK FLOYD — The Dark Side of the Moon (1973)",
+                    b: "2. WISH YOU WERE HERE (1975) [@ 43:20] | Master Reel",
+                    date: "12-05-82", dbx: "DBX: ON", speed: "19.05 cm/s"
+                },
+                {
+                    a: "LED ZEPPELIN — Physical Graffiti (2LP Master Tape)",
+                    b: "Side A/B Complete | Studer A807 Copy #02",
+                    date: "04-11-85", dbx: "DBX I", speed: "19.05 cm/s"
+                },
+                {
+                    a: "1. DEEP PURPLE — Machine Head (1972)",
+                    b: "2. RAINBOW — Rising (1976) [@ 37:45] | UD 35-180",
+                    date: "20-01-90", dbx: "DBX: ON", speed: "19.05 cm/s"
+                },
+                {
+                    a: "DIRE STRAITS — Brothers in Arms & Love Over Gold",
+                    b: "1100m Reel-to-Reel | Maxell UD 35-180 High Bias",
+                    date: "15-08-88", dbx: "DOLBY C", speed: "19.05 cm/s"
+                },
+                {
+                    a: "QUEEN — A Night at the Opera / A Day at the Races",
+                    b: "Analogue Master 15 ips (38.1 cm/s) Studio Recording",
+                    date: "09-03-91", dbx: "DBX: OFF", speed: "38.10 cm/s"
+                }
+            ];
+
+            sampleTapes.forEach((item) => {
+                stickerQueue.push({
+                    id: Date.now() + Math.random(),
+                    data: {
+                        ...base,
+                        fieldA_text: item.a,
+                        fieldB_text: item.b,
+                        fieldC_date: item.date,
+                        fieldC_dbx: item.dbx,
+                        fieldC_speed: item.speed
+                    }
+                });
+            });
+
+            saveQueueToStorage();
+            renderStickerSheet();
+        }
+    </script>
+</body>
+
+</html>

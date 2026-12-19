@@ -1,0 +1,1268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>J-CARD DESIGNER PRO</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Inter:wght@400;700;900&family=JetBrains+Mono:wght@700&family=Oswald:wght@500;700&family=Playfair+Display:ital,wght@0,700;1,700&family=Roboto:ital,wght@0,400;0,700;0,900;1,400&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --front-w: 65mm;
+            --spine-w: 12mm;
+            --flap-w: 16mm;
+            --fold-w: 1mm;
+            --track-w: 64mm;
+            --card-h: 102mm; /* Фиксированная высота вкладыша */
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+
+        /* Контейнер вкладыша J-Card (объединяет все панели, включая треклист) */
+        .j-card-container {
+            display: flex;
+            flex-direction: row; /* Направление слева направо */
+            background: white;
+            position: relative;
+            overflow: hidden;
+            border: 0.1mm solid #ddd;
+        }
+
+        .panel {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            border-left: 0.1mm dashed #e5e7eb;
+            flex-shrink: 0;
+        }
+
+        /* Левая панель (Клапан) не имеет левой границы, так как является краем */
+        .flap-panel { width: var(--flap-w); border-left: none; position: relative; }
+        .spine-panel { width: calc(var(--spine-w) + var(--fold-w)); position: relative; }
+        .front-panel { width: calc(var(--front-w) + var(--fold-w)); position: relative; }
+        .tracklist-panel { width: calc(var(--track-w) + var(--fold-w)); position: relative; }
+
+        /* Скрытый контейнер для точного расчёта автоподбора шрифта треклиста */
+        #trackMeasureSandbox {
+            position: fixed;
+            left: -99999px;
+            top: 0;
+            visibility: hidden;
+            pointer-events: none;
+            z-index: -1;
+            contain: layout style;
+        }
+
+        /* Отдельные строки треков в треклисте */
+        .tl-track-line {
+            overflow-wrap: break-word;
+            word-break: break-word;
+            break-inside: avoid;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Логика размещения на листе А4 */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 5mm;
+            }
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            body {
+                background: white !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .no-print { display: none !important; }
+            .print-area {
+                display: flex !important;
+                flex-wrap: wrap;
+                gap: 6mm;
+                padding: 0 !important;
+                margin: 0 !important;
+                visibility: visible !important;
+                align-items: flex-start;
+                justify-content: flex-start;
+            }
+            .print-wrapper {
+                page-break-inside: avoid;
+                break-inside: avoid;
+            }
+            .j-card-container {
+                box-shadow: none !important;
+                border: 0.1mm solid #000 !important;
+            }
+            .panel {
+                border-left: 0.1mm dashed #999;
+            }
+            .flap-panel {
+                border-left: none !important;
+            }
+            /* Отключаем backdrop-filter в печати, чтобы движки PDF не превращали его в сплошной блок */
+            .backdrop-blur-md,
+            .backdrop-blur-sm {
+                backdrop-filter: none !important;
+                -webkit-backdrop-filter: none !important;
+            }
+        }
+
+        .dolby-logo {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: bold;
+            border: 1.5px solid currentColor;
+            padding: 1px 3px;
+            font-size: 8px;
+            display: inline-block;
+        }
+
+        .text-shadow {
+            text-shadow: 0 1px 4px rgba(0,0,0,0.9);
+        }
+
+        .img-layer {
+            background-size: cover;
+            background-position: center;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.2s ease-out;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-[1400px] mx-auto">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+
+            <!-- Панель управления (Sidebar) -->
+            <div class="lg:col-span-4 no-print space-y-6">
+                <div class="bg-white p-6 rounded-2xl shadow-sm space-y-6 max-h-[90vh] overflow-y-auto border border-gray-200">
+
+                    <!-- Шапка с выбором языка -->
+                    <div class="flex items-center justify-between border-b pb-4">
+                        <h1 class="text-2xl font-black flex items-center gap-2">
+                            <span class="bg-black text-white px-2 py-1 rounded italic">J-CARD</span>
+                            <span data-i18n="title">STUDIO</span>
+                        </h1>
+                        <div class="flex items-center bg-gray-100 p-1 rounded-lg border text-xs gap-1">
+                            <button id="langEnBtn" onclick="setLanguage('en')" class="px-2.5 py-1 rounded-md font-bold transition-all bg-white text-black shadow-sm">EN</button>
+                            <button id="langRuBtn" onclick="setLanguage('ru')" class="px-2.5 py-1 rounded-md font-bold transition-all text-gray-400 hover:text-black">RU</button>
+                        </div>
+                    </div>
+
+                    <!-- Информация о кассете -->
+                    <div class="space-y-4">
+                        <div class="bg-gray-50 p-3 rounded-xl border border-gray-100 space-y-3">
+                            <h3 data-i18n="infoA" class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Information (Side A)</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <div>
+                                    <label data-i18n="artistA" class="block text-[10px] font-semibold text-gray-600 mb-1">Artist A</label>
+                                    <input type="text" id="artistA" data-i18n-placeholder="placeholderArtistA" placeholder="Artist name..." class="w-full p-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-black">
+                                </div>
+                                <div>
+                                    <label data-i18n="albumA" class="block text-[10px] font-semibold text-gray-600 mb-1">Album A</label>
+                                    <input type="text" id="albumA" data-i18n-placeholder="placeholderAlbumA" placeholder="Album title, year..." class="w-full p-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-black">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-gray-50 p-3 rounded-xl border border-gray-100 space-y-3">
+                            <h3 data-i18n="infoB" class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Information (Side B)</h3>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <div>
+                                    <label data-i18n="artistB" class="block text-[10px] font-semibold text-gray-600 mb-1">Artist B (optional)</label>
+                                    <input type="text" id="artistB" data-i18n-placeholder="placeholderArtistB" placeholder="Leave empty if same..." class="w-full p-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-black">
+                                </div>
+                                <div>
+                                    <label data-i18n="albumB" class="block text-[10px] font-semibold text-gray-600 mb-1">Album B</label>
+                                    <input type="text" id="albumB" data-i18n-placeholder="placeholderAlbumB" placeholder="Album title, year..." class="w-full p-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-black">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label data-i18n="noise" class="block text-xs font-semibold text-gray-600 mb-1">Noise Reduction</label>
+                                <select id="dolby" class="w-full p-2 border rounded-lg text-sm cursor-pointer outline-none">
+                                    <option value="Dolby B">Dolby B</option>
+                                    <option value="Dolby C" selected>Dolby C</option>
+                                    <option value="Dolby S">Dolby S</option>
+                                    <option value="None">None</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label data-i18n="tapeType" class="block text-xs font-semibold text-gray-600 mb-1">Tape Type</label>
+                                <select id="tapeType" class="w-full p-2 border rounded-lg text-sm cursor-pointer outline-none">
+                                    <option value="Normal / Type I" selected>Normal / Type I</option>
+                                    <option value="Chrome / Type II">Chrome / Type II</option>
+                                    <option value="Metal / Type IV">Metal / Type IV</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Конфигурация Треклиста -->
+                    <div class="bg-gray-50 p-4 rounded-xl space-y-4 border border-gray-100">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h3 data-i18n="tracklist" class="text-xs font-bold text-gray-600 uppercase tracking-widest">Tracklist</h3>
+                                <p data-i18n="tracklistSub" class="text-[9px] text-gray-400 mt-0.5">Additional insert sheet</p>
+                            </div>
+                            <label class="flex items-center gap-2 cursor-pointer bg-white px-2 py-1 rounded border shadow-sm">
+                                <input type="checkbox" id="showTracklist" class="w-4 h-4 rounded border-gray-300 text-black focus:ring-black accent-black">
+                                <span data-i18n="enable" class="text-[10px] font-bold text-gray-600 uppercase">Enable</span>
+                            </label>
+                        </div>
+
+                        <div id="tracklistSettings" class="hidden space-y-3 pt-2 border-t border-gray-200">
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-[10px] font-bold text-blue-600 uppercase mb-1">Side A</label>
+                                    <textarea id="tracksA" rows="5" class="w-full p-2 border rounded-lg text-[10px] outline-none focus:ring-2 focus:ring-black leading-tight" data-i18n-placeholder="placeholderTracks" placeholder="1. Track 1&#10;2. Track 2"></textarea>
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-bold text-green-600 uppercase mb-1">Side B</label>
+                                    <textarea id="tracksB" rows="5" class="w-full p-2 border rounded-lg text-[10px] outline-none focus:ring-2 focus:ring-black leading-tight" data-i18n-placeholder="placeholderTracks" placeholder="1. Track 1&#10;2. Track 2"></textarea>
+                                </div>
+                            </div>
+
+                            <!-- Режим размещения треклиста -->
+                            <div>
+                                <label data-i18n="tracklistLayout" class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Tracklist Layout</label>
+                                <select id="tracklistLayout" class="w-full p-2 text-xs border rounded-lg bg-white cursor-pointer outline-none">
+                                    <option value="landscape-2col" data-i18n="tlLandscapeNeg90" selected>Horizontal, 2 blocks (-90°)</option>
+                                    <option value="landscape-2col-90" data-i18n="tlLandscapePos90">Horizontal, 2 blocks (+90°)</option>
+                                    <option value="portrait-2col" data-i18n="tlPortrait2Col">Vertical, 2 columns</option>
+                                    <option value="portrait-stack" data-i18n="tlPortraitStack">Vertical stack (A over B)</option>
+                                </select>
+                            </div>
+
+                            <!-- Размер текста треклиста и автоподбор -->
+                            <div class="bg-white p-2.5 rounded-lg border border-gray-200 space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <label data-i18n="trackFontLabel" class="text-[10px] font-bold text-gray-600 uppercase">Track Text Size</label>
+                                    <span id="trackFontVal" class="text-[10px] font-mono text-blue-600 font-bold">9.5px</span>
+                                </div>
+                                <input type="range" id="trackMaxFont" min="4.5" max="12" step="0.25" value="9.5" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-black">
+                                <label class="flex items-center justify-between cursor-pointer pt-1">
+                                    <span data-i18n="trackAutoFit" class="text-[10px] font-semibold text-gray-600">Auto-fit all tracks to panel</span>
+                                    <input type="checkbox" id="trackAutoFit" checked class="w-4 h-4 rounded border-gray-300 text-black focus:ring-black accent-black">
+                                </label>
+                                <p id="trackOverflowWarn" data-i18n="trackOverflowWarn" class="hidden text-[9px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1 leading-tight">
+                                    Very dense list: increase Tracklist width if text looks tight.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Типографика -->
+                    <div class="bg-gray-50 p-4 rounded-xl space-y-4 border border-gray-100">
+                        <h3 data-i18n="typography" class="text-xs font-bold text-gray-400 uppercase tracking-widest">Typography</h3>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label data-i18n="font" class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Font</label>
+                                <select id="fontFamily" class="w-full p-2 text-xs border rounded-lg bg-white cursor-pointer outline-none">
+                                    <option value="'Inter', sans-serif" data-i18n="fontModern">Inter (Modern)</option>
+                                    <option value="'Roboto', sans-serif" data-i18n="fontClassic">Roboto (Classic)</option>
+                                    <option value="'Oswald', sans-serif" data-i18n="fontCondensed">Oswald (Condensed)</option>
+                                    <option value="'Bebas Neue', sans-serif" data-i18n="fontBold">Bebas Neue (Bold)</option>
+                                    <option value="'Playfair Display', serif" data-i18n="fontSerif">Playfair (Serif)</option>
+                                    <option value="'Courier Prime', monospace" data-i18n="fontMonospace">Courier (Monospace)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <div class="flex justify-between items-center mb-1">
+                                    <label data-i18n="textSize" class="block text-[10px] font-bold text-gray-500 uppercase">Text Size</label>
+                                    <span id="fontScaleVal" class="text-[10px] font-mono text-blue-600 font-bold">1.0x</span>
+                                </div>
+                                <input type="range" id="fontScale" min="0.7" max="1.5" step="0.05" value="1.0" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-black">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Оформление Обложки -->
+                    <div class="bg-gray-50 p-4 rounded-xl space-y-4 border border-gray-100">
+                        <h3 data-i18n="coverDesign" class="text-xs font-bold text-gray-400 uppercase tracking-widest">Cover Design</h3>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label data-i18n="layout" class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Layout</label>
+                                <select id="layoutSelect" class="w-full p-2 text-xs border rounded-lg bg-white cursor-pointer outline-none">
+                                    <option value="single" data-i18n="layoutSingle">Single</option>
+                                    <option value="split-v" data-i18n="layoutSplitV">Vertical Stack</option>
+                                    <option value="split-h" data-i18n="layoutSplitH">Horizontal Stack</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label data-i18n="rotation" class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Photo Rotation</label>
+                                <select id="imgRotate" class="w-full p-2 text-xs border rounded-lg bg-white cursor-pointer outline-none">
+                                    <option value="0" data-i18n="rot0">No rotation</option>
+                                    <option value="270" data-i18n="rot90">-90° (left)</option>
+                                    <option value="180" data-i18n="rot180">180°</option>
+                                    <option value="90" data-i18n="rot270">+90° (right)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between items-center mb-1">
+                                <label data-i18n="zoom" class="block text-[10px] font-bold text-gray-500 uppercase">Zoom</label>
+                                <span id="zoomVal" class="text-[10px] font-mono text-blue-600 font-bold">1.0x</span>
+                            </div>
+                            <input type="range" id="imgZoom" min="0.5" max="3" step="0.1" value="1.0" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-black">
+                        </div>
+
+                        <!-- Переключатели надписей на главной обложке -->
+                        <div class="pt-3 border-t border-gray-200 space-y-2">
+                            <p data-i18n="coverTextOptions" class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Cover Text Overlays</p>
+                            <label class="flex items-center justify-between gap-3 cursor-pointer bg-white px-2.5 py-2 rounded-lg border border-gray-200 hover:border-gray-300 transition">
+                                <span data-i18n="showCoverText" class="text-[11px] font-semibold text-gray-700">Artist & Album text</span>
+                                <input type="checkbox" id="showCoverText" checked class="w-4 h-4 rounded border-gray-300 text-black focus:ring-black accent-black">
+                            </label>
+                            <label class="flex items-center justify-between gap-3 cursor-pointer bg-white px-2.5 py-2 rounded-lg border border-gray-200 hover:border-gray-300 transition">
+                                <span data-i18n="showMasterLabel" class="text-[11px] font-semibold text-gray-700">"Master Recording" label</span>
+                                <input type="checkbox" id="showMasterLabel" checked class="w-4 h-4 rounded border-gray-300 text-black focus:ring-black accent-black">
+                            </label>
+                        </div>
+
+                        <div class="space-y-3 pt-2 border-t border-gray-200">
+                            <div>
+                                <label data-i18n="imgA" class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Image Side A</label>
+                                <input type="file" id="fileA" accept="image/*" class="w-full text-xs text-gray-500 file:mr-3 file:py-1 file:px-3 file:rounded-full file:border-0 file:text-[10px] file:bg-black file:text-white cursor-pointer">
+                            </div>
+                            <div id="fileBRow" class="hidden">
+                                <label data-i18n="imgB" class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Image Side B</label>
+                                <input type="file" id="fileB" accept="image/*" class="w-full text-xs text-gray-500 file:mr-3 file:py-1 file:px-3 file:rounded-full file:border-0 file:text-[10px] file:bg-black file:text-white cursor-pointer">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Настройка размеров (Ширина панелей) -->
+                    <div class="bg-gray-50 p-4 rounded-xl border border-gray-100">
+                         <h3 data-i18n="panelSizes" class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">Panel Sizes (mm)</h3>
+                         <div class="grid grid-cols-2 gap-3 mb-3">
+                             <div>
+                                 <label data-i18n="frontCover" class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Front Cover</label>
+                                 <input type="number" id="frontWidthInput" value="65" min="20" class="w-full p-2 text-sm border rounded-lg outline-none focus:ring-2 focus:ring-black">
+                             </div>
+                             <div>
+                                 <label data-i18n="spine" class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Spine</label>
+                                 <input type="number" id="spineWidthInput" value="12" min="4" class="w-full p-2 text-sm border rounded-lg outline-none focus:ring-2 focus:ring-black">
+                             </div>
+                         </div>
+                         <div class="grid grid-cols-3 gap-2 mb-2">
+                             <div>
+                                 <label data-i18n="flap" class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Flap</label>
+                                 <input type="number" id="flapWidthInput" value="16" min="5" class="w-full p-2 text-sm border rounded-lg outline-none focus:ring-2 focus:ring-black">
+                             </div>
+                             <div>
+                                 <label data-i18n="tracklist" class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Tracklist</label>
+                                 <input type="number" id="trackWidthInput" value="64" min="20" class="w-full p-2 text-sm border rounded-lg outline-none focus:ring-2 focus:ring-black">
+                             </div>
+                             <div>
+                                 <label data-i18n="foldMargins" class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Fold margins</label>
+                                 <input type="number" id="foldWidthInput" value="1" min="0" step="0.5" class="w-full p-2 text-sm border rounded-lg outline-none focus:ring-2 focus:ring-black">
+                             </div>
+                         </div>
+                         <div class="pt-2 text-center border-t border-gray-200">
+                             <span data-i18n="heightFixed" class="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Height: 102 mm (Fixed)</span>
+                         </div>
+                    </div>
+
+                    <button onclick="addToQueue()" class="w-full bg-blue-600 text-white font-bold py-4 rounded-xl hover:bg-blue-700 transition flex items-center justify-center gap-2 shadow-lg">
+                        <span data-i18n="addToQueue">➕ Add to Queue</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Область предпросмотра и Очереди -->
+            <div class="lg:col-span-8 flex flex-col space-y-8 no-print">
+                <div class="flex flex-col items-center">
+                    <h2 data-i18n="previewTitle" class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4">Preview of current design</h2>
+                    <div class="bg-white p-4 rounded-lg shadow-inner w-full overflow-x-auto flex justify-center">
+                        <div id="mainPreviewContainer" class="flex-shrink-0"></div>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-200">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-black italic"><span data-i18n="printSheet">PRINT SHEET</span> (<span id="queueCount">0</span>)</h2>
+                        <div class="flex gap-2">
+                            <button onclick="clearQueue()" data-i18n="clear" class="px-4 py-2 text-xs font-bold text-red-500 hover:bg-red-50 rounded-lg transition">Clear</button>
+                            <button onclick="window.print()" data-i18n="printBtn" class="px-8 py-2 bg-black text-white text-xs font-black rounded-lg hover:opacity-80 transition shadow-md uppercase tracking-tighter">Print (A4)</button>
+                        </div>
+                    </div>
+                    <div id="queueList" class="grid grid-cols-1 md:grid-cols-2 gap-4 min-h-[150px] border-2 border-dashed border-gray-100 rounded-xl p-4">
+                        <p id="emptyMsg" data-i18n="emptyMsg" class="col-span-full text-center text-gray-300 text-sm py-16 italic">Your inserts will appear here before printing.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Финальная область вывода на печать -->
+    <div id="finalPrintArea" class="print-area hidden"></div>
+
+    <!-- Скрытая область для расчёта автоподбора шрифта в треклисте -->
+    <div id="trackMeasureSandbox"></div>
+
+    <script>
+        // Константы геометрии карточки
+        const CARD_HEIGHT_MM = 102;
+        const TRACKLIST_MIN_FONT = 4.25;
+        const TRACKLIST_FONT_STEP = 0.25;
+
+        // Словарь локализации для двуязычного интерфейса
+        const i18n = {
+            en: {
+                title: "STUDIO",
+                infoA: "Information (Side A)",
+                artistA: "Artist A",
+                albumA: "Album A",
+                infoB: "Information (Side B)",
+                artistB: "Artist B (optional)",
+                albumB: "Album B",
+                noise: "Noise Reduction",
+                tapeType: "Tape Type",
+                tracklist: "Tracklist",
+                tracklistSub: "Additional insert sheet",
+                tracklistLayout: "Tracklist Layout",
+                tlLandscapeNeg90: "Horizontal, 2 blocks (-90°)",
+                tlLandscapePos90: "Horizontal, 2 blocks (+90°)",
+                tlPortrait2Col: "Vertical, 2 columns",
+                tlPortraitStack: "Vertical stack (A over B)",
+                trackFontLabel: "Track Text Size",
+                trackAutoFit: "Auto-fit all tracks to panel",
+                trackOverflowWarn: "Very dense list: increase Tracklist width if text looks tight.",
+                enable: "Enable",
+                typography: "Typography",
+                font: "Font",
+                textSize: "Text Size",
+                coverDesign: "Cover Design",
+                coverTextOptions: "Cover Text Overlays",
+                showCoverText: "Artist & Album text",
+                showMasterLabel: '"Master Recording" label',
+                layout: "Layout",
+                rotation: "Photo Rotation",
+                zoom: "Zoom",
+                imgA: "Image Side A",
+                imgB: "Image Side B",
+                panelSizes: "Panel Sizes (mm)",
+                frontCover: "Front Cover",
+                spine: "Spine",
+                flap: "Flap",
+                foldMargins: "Fold margins",
+                heightFixed: "Height: 102 mm (Fixed)",
+                addToQueue: "➕ Add to Queue",
+                previewTitle: "Preview of current design",
+                printSheet: "PRINT SHEET",
+                clear: "Clear",
+                printBtn: "Print (A4)",
+                emptyMsg: "Your inserts will appear here before printing.",
+                tracklistEnabled: "TRACKLIST ENABLED",
+                masterRecording: "Master Recording",
+                layoutSingle: "Single",
+                layoutSplitV: "Vertical Stack",
+                layoutSplitH: "Horizontal Stack",
+                rot0: "No rotation",
+                rot90: "-90° (left)",
+                rot180: "180°",
+                rot270: "+90° (right)",
+                fontModern: "Inter (Modern)",
+                fontClassic: "Roboto (Classic)",
+                fontCondensed: "Oswald (Condensed)",
+                fontBold: "Bebas Neue (Bold)",
+                fontSerif: "Playfair (Serif)",
+                fontMonospace: "Courier (Monospace)",
+                placeholderTracks: "1. Track 1\n2. Track 2",
+                placeholderArtistA: "Artist name...",
+                placeholderAlbumA: "Album title, year...",
+                placeholderArtistB: "Leave empty if same...",
+                placeholderAlbumB: "Album title, year..."
+            },
+            ru: {
+                title: "СТУДИЯ",
+                infoA: "Информация (Сторона A)",
+                artistA: "Исполнитель A",
+                albumA: "Альбом A",
+                infoB: "Информация (Сторона B)",
+                artistB: "Исполнитель B (опционально)",
+                albumB: "Альбом B",
+                noise: "Шумоподавление",
+                tapeType: "Тип ленты",
+                tracklist: "Треклист",
+                tracklistSub: "Дополнительный лист вкладыша",
+                tracklistLayout: "Раскладка треклиста",
+                tlLandscapeNeg90: "Горизонтально, 2 блока (-90°)",
+                tlLandscapePos90: "Горизонтально, 2 блока (+90°)",
+                tlPortrait2Col: "Вертикально, 2 колонки",
+                tlPortraitStack: "Вертикальный стек (A над B)",
+                trackFontLabel: "Размер текста треков",
+                trackAutoFit: "Автоподбор размера (всё уместить)",
+                trackOverflowWarn: "Очень плотный список: увеличьте ширину треклиста, если мелко.",
+                enable: "Включить",
+                typography: "Типографика",
+                font: "Шрифт",
+                textSize: "Размер текста",
+                coverDesign: "Оформление обложки",
+                coverTextOptions: "Надписи на обложке",
+                showCoverText: "Исполнитель и альбом",
+                showMasterLabel: "Надпись «Master Recording»",
+                layout: "Макет",
+                rotation: "Поворот фото",
+                zoom: "Масштаб (Zoom)",
+                imgA: "Изображение Side A",
+                imgB: "Изображение Side B",
+                panelSizes: "Размеры панелей (мм)",
+                frontCover: "Основной блок",
+                spine: "Корешок (Торец)",
+                flap: "Задний клапан",
+                foldMargins: "На сгибы",
+                heightFixed: "Высота: 102 мм (Фиксированная)",
+                addToQueue: "➕ Добавить в очередь",
+                previewTitle: "Превью текущего дизайна",
+                printSheet: "ЛИСТ ПЕЧАТИ",
+                clear: "Очистить",
+                printBtn: "Печать (A4)",
+                emptyMsg: "Здесь появятся ваши вкладыши перед печатью.",
+                tracklistEnabled: "ВКЛЮЧЕН ТРЕКЛИСТ",
+                masterRecording: "Master Recording",
+                layoutSingle: "Одиночный",
+                layoutSplitV: "Вертикальный стек",
+                layoutSplitH: "Горизонтальный стек",
+                rot0: "Без поворота",
+                rot90: "-90° (влево)",
+                rot180: "180°",
+                rot270: "+90° (вправо)",
+                fontModern: "Inter (Современный)",
+                fontClassic: "Roboto (Классика)",
+                fontCondensed: "Oswald (Узкий)",
+                fontBold: "Bebas Neue (Жирный)",
+                fontSerif: "Playfair (С засечками)",
+                fontMonospace: "Courier (Машинка)",
+                placeholderTracks: "1. Трек 1\n2. Трек 2",
+                placeholderArtistA: "Имя исполнителя...",
+                placeholderAlbumA: "Название альбома, год...",
+                placeholderArtistB: "Оставьте пустым...",
+                placeholderAlbumB: "Название альбома, год..."
+            }
+        };
+
+        let currentLang = 'en';
+
+        // Безопасное экранирование HTML для пользовательского текста
+        function escapeHtml(text) {
+            return String(text ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // Парсинг строк треклиста: обрезаем пустые строки в начале/конце, сохраняем разделители внутри
+        function parseTrackLines(raw) {
+            if (!raw) return [];
+            const lines = String(raw).split(/\r?\n/);
+            let start = 0;
+            let end = lines.length - 1;
+            while (start <= end && lines[start].trim() === '') start++;
+            while (end >= start && lines[end].trim() === '') end--;
+            if (start > end) return [];
+            return lines.slice(start, end + 1);
+        }
+
+        // Безопасное чтение числового значения с ограничением диапазона
+        function toPositiveNum(val, fallback) {
+            const parsed = parseFloat(val);
+            return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+        }
+
+        function toClampedNum(val, fallback, min, max = Infinity) {
+            const parsed = parseFloat(val);
+            if (!Number.isFinite(parsed)) return fallback;
+            return Math.min(max, Math.max(min, parsed));
+        }
+
+        function setLanguage(lang) {
+            currentLang = lang;
+
+            const enBtn = document.getElementById('langEnBtn');
+            const ruBtn = document.getElementById('langRuBtn');
+            if (lang === 'en') {
+                enBtn.className = "px-2.5 py-1 rounded-md font-bold transition-all bg-white text-black shadow-sm";
+                ruBtn.className = "px-2.5 py-1 rounded-md font-bold transition-all text-gray-400 hover:text-black";
+            } else {
+                ruBtn.className = "px-2.5 py-1 rounded-md font-bold transition-all bg-white text-black shadow-sm";
+                enBtn.className = "px-2.5 py-1 rounded-md font-bold transition-all text-gray-400 hover:text-black";
+            }
+
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (i18n[lang] && i18n[lang][key]) {
+                    el.innerHTML = i18n[lang][key];
+                }
+            });
+
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+                const key = el.getAttribute('data-i18n-placeholder');
+                if (i18n[lang] && i18n[lang][key]) {
+                    el.placeholder = i18n[lang][key];
+                }
+            });
+
+            refreshPreview();
+            renderQueue();
+        }
+
+        let printQueue = [];
+        const fields = {
+            artistA: document.getElementById('artistA'),
+            albumA: document.getElementById('albumA'),
+            artistB: document.getElementById('artistB'),
+            albumB: document.getElementById('albumB'),
+            dolby: document.getElementById('dolby'),
+            tape: document.getElementById('tapeType'),
+            flap: document.getElementById('flapWidthInput'),
+            spine: document.getElementById('spineWidthInput'),
+            front: document.getElementById('frontWidthInput'),
+            track: document.getElementById('trackWidthInput'),
+            fold: document.getElementById('foldWidthInput'),
+            layout: document.getElementById('layoutSelect'),
+            rotate: document.getElementById('imgRotate'),
+            zoom: document.getElementById('imgZoom'),
+            showCoverText: document.getElementById('showCoverText'),
+            showMasterLabel: document.getElementById('showMasterLabel'),
+            fontFamily: document.getElementById('fontFamily'),
+            fontScale: document.getElementById('fontScale'),
+            showTracklist: document.getElementById('showTracklist'),
+            tracklistLayout: document.getElementById('tracklistLayout'),
+            trackMaxFont: document.getElementById('trackMaxFont'),
+            trackAutoFit: document.getElementById('trackAutoFit'),
+            tracksA: document.getElementById('tracksA'),
+            tracksB: document.getElementById('tracksB'),
+            fileA: document.getElementById('fileA'),
+            fileB: document.getElementById('fileB')
+        };
+
+        let currentImgA = null;
+        let currentImgB = null;
+
+        // Подбор межстрочного интервала в зависимости от размера шрифта
+        function getTrackLineHeight(fontSizePx) {
+            const ratio = Math.max(0, Math.min(1, (fontSizePx - 4.5) / 5.0));
+            return Number((1.12 + ratio * 0.2).toFixed(2));
+        }
+
+        // Генерация HTML списка треков для одной стороны
+        function renderTrackLinesHtml(lines, fontSizePx, lineHeight) {
+            return lines.map(line => {
+                if (line.trim() === '') {
+                    return `<div style="height: ${(fontSizePx * 0.55).toFixed(2)}px;"></div>`;
+                }
+                return `<div class="tl-track-line" style="font-size: ${fontSizePx}px; line-height: ${lineHeight};">${escapeHtml(line)}</div>`;
+            }).join('');
+        }
+
+        // Построение внутреннего содержимого панели треклиста (БЕЗ заголовка Tracklist и имени исполнителя)
+        function buildTracklistInnerHtml(data, linesA, linesB, fontSizePx, lineHeight) {
+            const layout = data.tracklistLayout || 'landscape-2col';
+            const isLandscape = layout === 'landscape-2col' || layout === 'landscape-2col-90';
+            const hasA = linesA.length > 0;
+            const hasB = linesB.length > 0;
+
+            const badgeSize = Math.max(fontSizePx, Math.min(fontSizePx * 1.12, 10.5));
+            const badgeMarginBottom = Math.max(2, fontSizePx * 0.45);
+            const headingA = `<div style="font-size: ${badgeSize}px; line-height: 1.15; font-weight: 900; border-bottom: 1.5px solid #2563eb; display: inline-block; margin-bottom: ${badgeMarginBottom}px; color: #2563eb; letter-spacing: 0.04em; text-transform: uppercase;">SIDE A</div>`;
+            const headingB = `<div style="font-size: ${badgeSize}px; line-height: 1.15; font-weight: 900; border-bottom: 1.5px solid #16a34a; display: inline-block; margin-bottom: ${badgeMarginBottom}px; color: #16a34a; letter-spacing: 0.04em; text-transform: uppercase;">SIDE B</div>`;
+
+            const listHtmlA = renderTrackLinesHtml(linesA, fontSizePx, lineHeight);
+            const listHtmlB = renderTrackLinesHtml(linesB, fontSizePx, lineHeight);
+
+            const colPad = isLandscape ? '3mm' : '2mm';
+
+            // 1. Вертикальный стек: SIDE A над SIDE B (компактный, без шапки)
+            if (layout === 'portrait-stack') {
+                const sectionGap = Math.max(6, fontSizePx * 1.1);
+                return `
+                    <div class="tl-root-box" style="width: 100%; height: 100%; display: flex; flex-direction: column; gap: ${sectionGap}px; overflow: hidden;">
+                        ${hasA ? `
+                        <div class="tl-check-box" style="flex: 0 0 auto; width: 100%; overflow: hidden;">
+                            ${headingA}
+                            <div style="color: #1f2937;">${listHtmlA}</div>
+                        </div>` : ''}
+                        ${hasB ? `
+                        <div class="tl-check-box" style="flex: 0 0 auto; width: 100%; overflow: hidden;">
+                            ${headingB}
+                            <div style="color: #1f2937;">${listHtmlB}</div>
+                        </div>` : ''}
+                    </div>
+                `;
+            }
+
+            // 2. Двуколоночный режим (Горизонтальный -90°/+90° ИЛИ Вертикальный 2 колонки)
+            if (hasA && hasB) {
+                return `
+                    <div class="tl-root-box" style="width: 100%; height: 100%; display: flex; flex-direction: row; align-items: stretch; overflow: hidden;">
+                        <div class="tl-check-box" style="flex: 1 1 0%; min-width: 0; height: 100%; overflow: hidden; border-right: 0.5px solid #d1d5db; padding-right: ${colPad};">
+                            ${headingA}
+                            <div style="color: #1f2937;">${listHtmlA}</div>
+                        </div>
+                        <div class="tl-check-box" style="flex: 1 1 0%; min-width: 0; height: 100%; overflow: hidden; padding-left: ${colPad};">
+                            ${headingB}
+                            <div style="color: #1f2937;">${listHtmlB}</div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Если заполнена только одна сторона: при большом списке распределяем в 2 колонки автоматически
+            const onlyHeading = hasA ? headingA : headingB;
+            const onlyList = hasA ? listHtmlA : listHtmlB;
+            const onlyCount = hasA ? linesA.length : linesB.length;
+            const useTwoCols = (isLandscape && onlyCount > 8) || layout === 'portrait-2col';
+
+            if (useTwoCols) {
+                return `
+                    <div class="tl-root-box" style="width: 100%; height: 100%; display: flex; flex-direction: column; overflow: hidden;">
+                        <div style="flex: 0 0 auto;">${onlyHeading}</div>
+                        <div class="tl-check-box" style="flex: 1 1 auto; min-height: 0; overflow: hidden; column-count: 2; column-gap: ${isLandscape ? '5mm' : '3.5mm'}; column-rule: 0.5px solid #d1d5db; column-fill: auto; color: #1f2937;">
+                            ${onlyList}
+                        </div>
+                    </div>
+                `;
+            }
+
+            return `
+                <div class="tl-root-box" style="width: 100%; height: 100%; display: flex; flex-direction: column; overflow: hidden;">
+                    <div class="tl-check-box" style="flex: 1 1 auto; min-height: 0; overflow: hidden;">
+                        ${onlyHeading}
+                        <div style="color: #1f2937;">${onlyList}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Размеры и отступы внутренней области треклиста (до поворота)
+        function getTracklistBoxGeometry(data) {
+            const trackW = toClampedNum(data.track, 64, 20);
+            const foldW = toPositiveNum(data.fold, 1);
+            const layout = data.tracklistLayout || 'landscape-2col';
+            const isLandscape = layout === 'landscape-2col' || layout === 'landscape-2col-90';
+
+            if (isLandscape) {
+                const rot = layout === 'landscape-2col-90' ? 90 : -90;
+                return {
+                    isLandscape: true,
+                    widthCss: `${CARD_HEIGHT_MM}mm`,
+                    heightCss: `${trackW}mm`,
+                    paddingCss: '4mm 4.5mm',
+                    wrapperStyle: `width: ${CARD_HEIGHT_MM}mm; height: ${trackW}mm; position: absolute; top: 50%; left: calc(50% + ${foldW / 2}mm); transform: translate(-50%, -50%) rotate(${rot}deg); padding: 4mm 4.5mm; box-sizing: border-box;`
+                };
+            }
+
+            return {
+                isLandscape: false,
+                widthCss: `${trackW}mm`,
+                heightCss: `${CARD_HEIGHT_MM}mm`,
+                paddingCss: '4mm 3.5mm',
+                wrapperStyle: `position: absolute; top: 0; right: 0; bottom: 0; left: ${foldW}mm; padding: 4mm 3.5mm; box-sizing: border-box;`
+            };
+        }
+
+        // Проверка переполнения элементов внутри треклиста
+        function hasTracklistOverflow(measureBox) {
+            const root = measureBox.querySelector('.tl-root-box');
+            if (!root) return false;
+            const tol = 1.5;
+            if (root.scrollHeight > root.clientHeight + tol || root.scrollWidth > root.clientWidth + tol) {
+                return true;
+            }
+            const boxes = root.querySelectorAll('.tl-check-box');
+            for (const box of boxes) {
+                if (box.scrollHeight > box.clientHeight + tol || box.scrollWidth > box.clientWidth + tol) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // Вычисление оптимального размера шрифта треклиста через скрытый DOM-стенд
+        function computeTracklistMetrics(data) {
+            const linesA = parseTrackLines(data.tracksA);
+            const linesB = parseTrackLines(data.tracksB);
+            const maxFont = toClampedNum(data.trackMaxFont, 9.5, TRACKLIST_MIN_FONT, 12);
+            const autoFit = data.trackAutoFit !== false;
+
+            if (linesA.length === 0 && linesB.length === 0) {
+                return { linesA, linesB, fontSize: maxFont, lineHeight: getTrackLineHeight(maxFont), overflow: false };
+            }
+
+            if (!autoFit) {
+                return { linesA, linesB, fontSize: maxFont, lineHeight: getTrackLineHeight(maxFont), overflow: false };
+            }
+
+            try {
+                let sandbox = document.getElementById('trackMeasureSandbox');
+                if (!sandbox) {
+                    sandbox = document.createElement('div');
+                    sandbox.id = 'trackMeasureSandbox';
+                    document.body.appendChild(sandbox);
+                }
+
+                const geom = getTracklistBoxGeometry(data);
+                let chosenSize = TRACKLIST_MIN_FONT;
+                let chosenLH = getTrackLineHeight(TRACKLIST_MIN_FONT);
+                let stillOverflowing = true;
+
+                // Проверяем размеры от максимального выбранного вниз до минимума
+                const startSize = Math.max(TRACKLIST_MIN_FONT, maxFont);
+                for (let size = startSize; size >= TRACKLIST_MIN_FONT - 0.01; size -= TRACKLIST_FONT_STEP) {
+                    const roundedSize = Number(size.toFixed(2));
+                    const lh = getTrackLineHeight(roundedSize);
+                    const inner = buildTracklistInnerHtml(data, linesA, linesB, roundedSize, lh);
+
+                    sandbox.innerHTML = `<div style="width: ${geom.widthCss}; height: ${geom.heightCss}; padding: ${geom.paddingCss}; box-sizing: border-box; font-family: ${data.fontFamily};">${inner}</div>`;
+                    const box = sandbox.firstElementChild;
+
+                    if (!hasTracklistOverflow(box)) {
+                        chosenSize = roundedSize;
+                        chosenLH = lh;
+                        stillOverflowing = false;
+                        break;
+                    }
+                }
+
+                sandbox.innerHTML = '';
+                return { linesA, linesB, fontSize: chosenSize, lineHeight: chosenLH, overflow: stillOverflowing };
+            } catch (err) {
+                console.warn('Tracklist auto-fit fallback:', err);
+                const fallbackSize = Math.min(maxFont, 7);
+                return { linesA, linesB, fontSize: fallbackSize, lineHeight: getTrackLineHeight(fallbackSize), overflow: false };
+            }
+        }
+
+        function createCardHtml(data, precomputedMetrics = null) {
+            const frontW = toClampedNum(data.front, 65, 20);
+            const spineW = toClampedNum(data.spine, 12, 4);
+            const flapW = toClampedNum(data.flap, 16, 5);
+            const trackW = toClampedNum(data.track, 64, 20);
+            const foldW = toPositiveNum(data.fold, 1);
+
+            const hasAnyTracks = Boolean(
+                data.showTracklist &&
+                (parseTrackLines(data.tracksA).length > 0 || parseTrackLines(data.tracksB).length > 0)
+            );
+
+            // Расчет общего количества сгибов (3 сгиба при включенном и заполненном треклисте, иначе 2)
+            const numFolds = hasAnyTracks ? 3 : 2;
+            const widthTotal = frontW + spineW + flapW + (numFolds * foldW) + (hasAnyTracks ? trackW : 0);
+            const fontStyles = `font-family: ${data.fontFamily};`;
+
+            const style = `style="--flap-w: ${flapW}mm; --spine-w: ${spineW}mm; --front-w: ${frontW}mm; --fold-w: ${foldW}mm; --track-w: ${trackW}mm; --card-h: ${CARD_HEIGHT_MM}mm; width: ${widthTotal}mm; height: var(--card-h); ${fontStyles}"`;
+
+            // Коэффициент уменьшения шрифта для узких клапанов
+            const flapScaleFactor = Math.max(0.65, Math.min(1.0, flapW / 16));
+            const fontScale = toClampedNum(data.fontScale, 1.0, 0.7, 1.5);
+
+            const t = (baseSize) => `font-size: ${baseSize * fontScale}px; line-height: 1.2;`;
+            const tf = (baseSize) => `font-size: ${baseSize * fontScale * flapScaleFactor}px; line-height: 1.1;`;
+
+            const safeArtistA = escapeHtml(data.artistA);
+            const safeAlbumA = escapeHtml(data.albumA);
+            const safeArtistB = escapeHtml(data.artistB);
+            const safeAlbumB = escapeHtml(data.albumB);
+
+            const dolbyLogoStyle = `font-family: 'JetBrains Mono', monospace; font-weight: bold; border: 1.2px solid currentColor; padding: 1px 2px; font-size: ${Math.max(5, 8 * flapScaleFactor)}px; display: inline-block;`;
+            const dolbyHtml = data.dolby !== 'None' ? `<div style="${dolbyLogoStyle}">${escapeHtml(data.dolby.toUpperCase())}</div>` : '';
+
+            const userZoom = toClampedNum(data.zoom, 1.0, 0.5, 3.0);
+            const rotateDeg = parseInt(data.rotate, 10) || 0;
+            const isRotated = rotateDeg % 180 !== 0;
+
+            // Динамический масштаб при повороте 90°/270°, чтобы фото гарантированно перекрывало всю панель без пустых полос
+            const panelWForImg = data.layout === 'split-h' ? (frontW + foldW) / 2 : (frontW + foldW);
+            const panelHForImg = data.layout === 'split-v' ? CARD_HEIGHT_MM / 2 : CARD_HEIGHT_MM;
+            const rotationScale = isRotated ? Math.max(panelWForImg / panelHForImg, panelHForImg / panelWForImg) : 1;
+            const finalScale = userZoom * rotationScale;
+
+            const imgStyleA = data.imgA ? `background-image: url('${data.imgA}'); transform: rotate(${rotateDeg}deg) scale(${finalScale.toFixed(4)});` : 'background-color: #111';
+            const imgStyleB = data.imgB ? `background-image: url('${data.imgB}'); transform: rotate(${rotateDeg}deg) scale(${finalScale.toFixed(4)});` : imgStyleA;
+
+            const isDifferentArtist = data.artistA.trim().toLowerCase() !== data.artistB.trim().toLowerCase();
+            const isSameAlbum = data.albumA.trim() === data.albumB.trim();
+
+            const showCoverText = data.showCoverText !== false;
+            const showMasterLabel = data.showMasterLabel !== false;
+
+            // --- БЛОК ЛИЦЕВОЙ ПАНЕЛИ ---
+            const splitTextA = showCoverText ? `
+                <div class="backdrop-blur-md bg-black/50 p-1.5 rounded-r-lg border-l-2 border-blue-400 w-[90%] shadow-lg">
+                    <span class="text-white/80 uppercase tracking-widest block mb-[1px]" style="${t(6)}">Side A</span>
+                    <h3 class="font-black leading-tight uppercase truncate text-white drop-shadow-md" style="${t(10)}">${safeArtistA}</h3>
+                    <p class="font-medium italic text-white/90 truncate drop-shadow-md" style="${t(8)}">${safeAlbumA}</p>
+                </div>
+            ` : '';
+            const splitTextB = showCoverText ? `
+                <div class="backdrop-blur-md bg-black/50 p-1.5 rounded-r-lg border-l-2 border-green-400 w-[90%] shadow-lg">
+                    <span class="text-white/80 uppercase tracking-widest block mb-[1px]" style="${t(6)}">Side B</span>
+                    <h3 class="font-black leading-tight uppercase truncate text-white drop-shadow-md" style="${t(10)}">${safeArtistB}</h3>
+                    <p class="font-medium italic text-white/90 truncate drop-shadow-md" style="${t(8)}">${safeAlbumB}</p>
+                </div>
+            ` : '';
+
+            let frontLayout = '';
+
+            if (data.layout === 'split-v') {
+                const tw = isRotated ? `${CARD_HEIGHT_MM / 2}mm` : '100%';
+                const th = isRotated ? `${frontW}mm` : '100%';
+                const textContainerStyle = `position: absolute; top: 50%; left: calc(50% + ${foldW / 2}mm); width: ${tw}; height: ${th}; transform: translate(-50%, -50%) rotate(${rotateDeg}deg); display: flex; flex-direction: column; justify-content: flex-end; padding: 3mm 0; box-sizing: border-box; z-index: 20; pointer-events: none;`;
+
+                frontLayout = `
+                    <div class="absolute inset-0 flex flex-col">
+                        <div class="h-1/2 w-full overflow-hidden border-b border-white/20 relative">
+                            <div class="img-layer absolute inset-0" style="${imgStyleA}"></div>
+                            ${showCoverText ? `<div style="${textContainerStyle}">${splitTextA}</div>` : ''}
+                        </div>
+                        <div class="h-1/2 w-full overflow-hidden relative">
+                            <div class="img-layer absolute inset-0" style="${imgStyleB}"></div>
+                            ${showCoverText ? `<div style="${textContainerStyle}">${splitTextB}</div>` : ''}
+                        </div>
+                    </div>`;
+            } else if (data.layout === 'split-h') {
+                const tw = isRotated ? `${CARD_HEIGHT_MM}mm` : '100%';
+                const th = isRotated ? `${frontW / 2}mm` : '100%';
+                const textContainerStyle = `position: absolute; top: 50%; left: 50%; width: ${tw}; height: ${th}; transform: translate(-50%, -50%) rotate(${rotateDeg}deg); display: flex; flex-direction: column; justify-content: flex-end; padding: 3mm 0; box-sizing: border-box; z-index: 20; pointer-events: none;`;
+
+                frontLayout = `
+                    <div class="absolute inset-0 flex">
+                        <div class="w-1/2 h-full overflow-hidden border-r border-white/20 relative">
+                            <div class="img-layer absolute inset-0" style="${imgStyleA}"></div>
+                            ${showCoverText ? `<div style="${textContainerStyle}">${splitTextA}</div>` : ''}
+                        </div>
+                        <div class="w-1/2 h-full overflow-hidden relative">
+                            <div class="img-layer absolute inset-0" style="${imgStyleB}"></div>
+                            ${showCoverText ? `<div style="${textContainerStyle}">${splitTextB}</div>` : ''}
+                        </div>
+                    </div>`;
+            } else {
+                // В одиночном режиме градиенты появляются только если включены соответствующие надписи
+                const bottomGradientHtml = showCoverText
+                    ? `<div class="absolute left-0 right-0 bottom-0 h-[55%] bg-gradient-to-t from-black/80 via-black/20 to-transparent z-10 pointer-events-none"></div>`
+                    : '';
+                const bottomTextHtml = showCoverText ? `
+                    <div class="absolute top-0 right-0 bottom-0 z-20 p-4 flex flex-col justify-end text-white text-shadow pointer-events-none" style="left: ${foldW}mm;">
+                        <div class="mb-2 w-full text-left">
+                            ${isDifferentArtist ? `
+                                <div class="mb-2 backdrop-blur-sm bg-black/40 p-1.5 rounded-r-lg border-l-2 border-blue-400 w-[95%] shadow-lg">
+                                    <span class="text-white/80 uppercase tracking-widest block mb-0.5" style="${t(6)}">Side A</span>
+                                    <h3 class="font-black leading-tight uppercase truncate" style="${t(11)}">${safeArtistA}</h3>
+                                    <p class="font-medium italic text-white/90 truncate" style="${t(9)}">${safeAlbumA}</p>
+                                </div>
+                                <div class="backdrop-blur-sm bg-black/40 p-1.5 rounded-r-lg border-l-2 border-green-400 w-[95%] shadow-lg">
+                                    <span class="text-white/80 uppercase tracking-widest block mb-0.5" style="${t(6)}">Side B</span>
+                                    <h3 class="font-black leading-tight uppercase truncate" style="${t(11)}">${safeArtistB}</h3>
+                                    <p class="font-medium italic text-white/90 truncate" style="${t(9)}">${safeAlbumB}</p>
+                                </div>
+                            ` : `
+                                <h3 class="font-black leading-tight uppercase mb-1 line-clamp-3 drop-shadow-md" style="${t(15)}">${safeArtistA}</h3>
+                                <div class="flex flex-col gap-0.5 border-l-2 border-blue-500 pl-2">
+                                    <p class="font-bold italic line-clamp-2 drop-shadow-md" style="${t(9)}">${safeAlbumA}</p>
+                                    <p class="font-medium italic opacity-80 line-clamp-2 drop-shadow-md" style="${t(9)}">${isSameAlbum ? '' : safeAlbumB}</p>
+                                </div>
+                            `}
+                        </div>
+                    </div>` : '';
+
+                frontLayout = `
+                    <div class="absolute inset-0 overflow-hidden">
+                        <div class="img-layer absolute inset-0" style="${imgStyleA}"></div>
+                        ${bottomGradientHtml}
+                        ${bottomTextHtml}
+                    </div>`;
+            }
+
+            // Верхний бейдж «MASTER RECORDING» и лёгкий верхний градиент — только если включены
+            const topMasterHtml = showMasterLabel ? `
+                <div class="absolute top-0 left-0 right-0 h-[18mm] bg-gradient-to-b from-black/45 to-transparent z-10 pointer-events-none"></div>
+                <div class="absolute top-0 right-0 z-30 p-4 pointer-events-none" style="left: ${foldW}mm;">
+                    <div class="font-black text-white text-shadow opacity-60 uppercase tracking-widest border-b border-white/20 pb-1 text-left" style="${t(7)}">${escapeHtml(i18n[currentLang].masterRecording)}</div>
+                </div>
+            ` : '';
+
+            // --- БЛОК ТОРЦА (SPINE) — смещаем на половину линии сгиба, чтобы текст был по центру видимого корешка ---
+            let spineContent = '';
+            const spineAlbumText = isSameAlbum || !safeAlbumB
+                ? safeAlbumA
+                : (safeAlbumA ? `${safeAlbumA} <br> ${safeAlbumB}` : safeAlbumB);
+
+            if (isDifferentArtist) {
+                spineContent = `
+                    <div style="width: ${CARD_HEIGHT_MM}mm; height: var(--spine-w); position: absolute; top: 50%; left: calc(50% + ${foldW / 2}mm); transform: translate(-50%, -50%) rotate(-90deg); display: flex; align-items: center; padding: 0 4mm;">
+                        <div style="flex: 1; border-right: 1px solid #ccc; padding-right: 3mm; display: flex; flex-direction: column; justify-content: center;">
+                            <div class="font-black uppercase line-clamp-2" style="${t(8)}">${safeArtistA}</div>
+                            <div class="opacity-80 line-clamp-1 mt-0.5" style="${t(7)}">${safeAlbumA}</div>
+                        </div>
+                        <div style="flex: 1; padding-left: 3mm; display: flex; flex-direction: column; justify-content: center;">
+                            <div class="font-black uppercase line-clamp-2" style="${t(8)}">${safeArtistB}</div>
+                            <div class="opacity-80 line-clamp-1 mt-0.5" style="${t(7)}">${safeAlbumB}</div>
+                        </div>
+                    </div>
+                `;
+            } else {
+                spineContent = `
+                    <div style="width: ${CARD_HEIGHT_MM}mm; height: var(--spine-w); position: absolute; top: 50%; left: calc(50% + ${foldW / 2}mm); transform: translate(-50%, -50%) rotate(-90deg); display: flex; justify-content: space-between; align-items: center; padding: 0 6mm; gap: 4mm;">
+                        <div class="font-black uppercase line-clamp-2" style="flex: 1; ${t(10)}">${safeArtistA}</div>
+                        <div class="font-medium opacity-80 text-right line-clamp-2" style="flex: 1; ${t(8)}">${spineAlbumText}</div>
+                    </div>
+                `;
+            }
+
+            // --- БЛОК ЗАДНЕГО КЛАПАНА (FLAP) ---
+            const flapContent = `
+                <div style="width: ${CARD_HEIGHT_MM}mm; height: var(--flap-w); position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-90deg); display: flex; justify-content: space-between; align-items: center; padding: 0 6mm; box-sizing: border-box;">
+                    <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1mm; min-width: 15mm;">
+                        ${dolbyHtml}
+                        <div class="opacity-60 font-black uppercase tracking-tight text-center" style="${tf(5)}">${escapeHtml(data.tape).replace(' / ', '<br>')}</div>
+                    </div>
+                    <div style="display: flex; flex-direction: column; justify-content: space-evenly; height: 90%; width: calc(${CARD_HEIGHT_MM}mm - 32mm);">
+                        <div class="flex items-center gap-1.5" style="min-height: 0;">
+                            <div class="font-black text-blue-600 uppercase text-center min-w-[6mm]" style="${tf(5)}">SIDE<br>A</div>
+                            <div class="font-bold text-zinc-800 line-clamp-2" style="white-space: normal; word-break: break-word; ${tf(8)}">
+                                ${isDifferentArtist ? safeArtistA + ' - ' : ''}${safeAlbumA}
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5" style="min-height: 0;">
+                            <div class="font-black text-green-600 uppercase text-center min-w-[6mm]" style="${tf(5)}">SIDE<br>B</div>
+                            <div class="font-bold text-zinc-800 line-clamp-2" style="white-space: normal; word-break: break-word; ${tf(8)}">
+                                ${isDifferentArtist ? safeArtistB + ' - ' : ''}${safeAlbumB}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // --- ОТДЕЛЬНАЯ ПАНЕЛЬ ТРЕКЛИСТА (БЕЗ ЗАГОЛОВКА «TRACKLIST» И ИМЕНИ АРТИСТА) ---
+            let tracklistPanelHtml = '';
+            if (hasAnyTracks) {
+                const metrics = precomputedMetrics || computeTracklistMetrics(data);
+                const geom = getTracklistBoxGeometry(data);
+                const innerHtml = buildTracklistInnerHtml(data, metrics.linesA, metrics.linesB, metrics.fontSize, metrics.lineHeight);
+
+                tracklistPanelHtml = `
+                    <!-- Треклист встроен как 4-я панель (Fold-сгиб наследуется) -->
+                    <div class="panel tracklist-panel bg-white text-black relative overflow-hidden">
+                        <div style="${geom.wrapperStyle}">
+                            ${innerHtml}
+                        </div>
+                    </div>
+                `;
+            }
+
+            // --- КОМПОНОВКА В ОДИН СВЯЗНЫЙ КОНТУР ---
+            const mainCardHtml = `
+                <div class="j-card-container" ${style}>
+                    <!-- Клапан -->
+                    <div class="panel flap-panel bg-zinc-100 relative overflow-hidden">
+                        ${flapContent}
+                    </div>
+                    <!-- Торец (Spine) -->
+                    <div class="panel spine-panel bg-white text-black relative">
+                        ${spineContent}
+                    </div>
+                    <!-- Лицевая сторона (Front) -->
+                    <div class="panel front-panel overflow-hidden relative">
+                        ${frontLayout}
+                        ${topMasterHtml}
+                    </div>
+                    <!-- Опциональный встроенный треклист -->
+                    ${tracklistPanelHtml}
+                </div>
+            `;
+
+            return `
+                <div class="print-wrapper flex items-start" style="page-break-inside: avoid; break-inside: avoid;">
+                    ${mainCardHtml}
+                </div>
+            `;
+        }
+
+        function collectCurrentData() {
+            const artistAVal = fields.artistA.value.trim();
+            const artistBVal = fields.artistB.value.trim() || artistAVal;
+
+            return {
+                artistA: artistAVal,
+                albumA: fields.albumA.value.trim(),
+                artistB: artistBVal,
+                albumB: fields.albumB.value.trim(),
+                dolby: fields.dolby.value,
+                tape: fields.tape.value,
+                flap: fields.flap.value,
+                spine: fields.spine.value,
+                front: fields.front.value,
+                track: fields.track.value,
+                fold: fields.fold.value,
+                cardHeight: CARD_HEIGHT_MM,
+                layout: fields.layout.value,
+                rotate: fields.rotate.value,
+                zoom: fields.zoom.value,
+                showCoverText: fields.showCoverText.checked,
+                showMasterLabel: fields.showMasterLabel.checked,
+                fontFamily: fields.fontFamily.value,
+                fontScale: fields.fontScale.value,
+                showTracklist: fields.showTracklist.checked,
+                tracklistLayout: fields.tracklistLayout.value,
+                trackMaxFont: fields.trackMaxFont.value,
+                trackAutoFit: fields.trackAutoFit.checked,
+                tracksA: fields.tracksA.value,
+                tracksB: fields.tracksB.value,
+                imgA: currentImgA,
+                imgB: currentImgB
+            };
+        }
+
+        function refreshPreview() {
+            document.getElementById('zoomVal').innerText = toClampedNum(fields.zoom.value, 1.0, 0.5, 3.0).toFixed(1) + 'x';
+            document.getElementById('fontScaleVal').innerText = toClampedNum(fields.fontScale.value, 1.0, 0.7, 1.5).toFixed(2) + 'x';
+
+            const data = collectCurrentData();
+            const metrics = data.showTracklist ? computeTracklistMetrics(data) : null;
+
+            const trackFontBadge = document.getElementById('trackFontVal');
+            const overflowWarn = document.getElementById('trackOverflowWarn');
+            const maxF = toClampedNum(fields.trackMaxFont.value, 9.5, TRACKLIST_MIN_FONT, 12);
+
+            if (metrics && (metrics.linesA.length > 0 || metrics.linesB.length > 0)) {
+                const suffix = data.trackAutoFit ? (metrics.fontSize < maxF ? ' (auto)' : ' max') : '';
+                trackFontBadge.innerText = `${metrics.fontSize.toFixed(2).replace(/\.00$/, '')}px${suffix}`;
+                overflowWarn.classList.toggle('hidden', !metrics.overflow);
+            } else {
+                trackFontBadge.innerText = `${maxF.toFixed(2).replace(/\.00$/, '')}px`;
+                overflowWarn.classList.add('hidden');
+            }
+
+            document.getElementById('mainPreviewContainer').innerHTML = createCardHtml(data, metrics);
+            document.getElementById('fileBRow').classList.toggle('hidden', fields.layout.value === 'single');
+        }
+
+        function addToQueue() {
+            const data = collectCurrentData();
+            data.id = Date.now() + Math.floor(Math.random() * 1000);
+            printQueue.push(data);
+            renderQueue();
+        }
+
+        function removeFromQueue(id) {
+            printQueue = printQueue.filter(i => i.id !== id);
+            renderQueue();
+        }
+
+        function clearQueue() {
+            printQueue = [];
+            renderQueue();
+        }
+
+        function renderQueue() {
+            const list = document.getElementById('queueList');
+            const finalArea = document.getElementById('finalPrintArea');
+            list.innerHTML = "";
+            finalArea.innerHTML = "";
+            document.getElementById('queueCount').innerText = printQueue.length;
+
+            if (printQueue.length === 0) {
+                list.innerHTML = `<p id="emptyMsg" data-i18n="emptyMsg" class="col-span-full text-center text-gray-300 text-sm py-16 italic">${i18n[currentLang].emptyMsg}</p>`;
+            } else {
+                printQueue.forEach(item => {
+                    const metrics = item.showTracklist ? computeTracklistMetrics(item) : null;
+                    const cardHtml = createCardHtml(item, metrics);
+                    const isDiff = item.artistA.trim().toLowerCase() !== item.artistB.trim().toLowerCase();
+                    const queueArtistName = escapeHtml(isDiff ? `${item.artistA} / ${item.artistB}` : item.artistA);
+                    const hasTracks = item.showTracklist && (parseTrackLines(item.tracksA).length > 0 || parseTrackLines(item.tracksB).length > 0);
+                    const totalWmm = toClampedNum(item.front, 65, 20) + toClampedNum(item.spine, 12, 4) + toClampedNum(item.flap, 16, 5) + ((hasTracks ? 3 : 2) * toPositiveNum(item.fold, 1)) + (hasTracks ? toClampedNum(item.track, 64, 20) : 0);
+                    const thumbScale = Math.min(0.14, 118 / (totalWmm * 3.7795));
+
+                    const div = document.createElement('div');
+                    div.className = "flex items-center bg-white p-3 rounded-xl border border-gray-100 gap-4 shadow-sm group hover:border-blue-200 transition overflow-hidden";
+                    div.innerHTML = `
+                        <div class="w-32 h-16 bg-gray-100 rounded flex-shrink-0 relative overflow-hidden flex items-start justify-center pt-2">
+                            <div class="origin-top" style="transform: scale(${thumbScale.toFixed(3)});">${cardHtml}</div>
+                        </div>
+                        <div class="flex-grow min-w-0">
+                            <p class="font-black text-xs truncate uppercase">${queueArtistName}</p>
+                            <p class="text-[10px] text-gray-400 truncate">${escapeHtml(item.albumA)} / ${escapeHtml(item.albumB)}</p>
+                            ${hasTracks ? `<span class="inline-block mt-1 bg-gray-100 text-gray-500 text-[8px] font-bold px-1.5 py-0.5 rounded">${i18n[currentLang].tracklistEnabled}</span>` : ''}
+                        </div>
+                        <button onclick="removeFromQueue(${item.id})" class="text-gray-300 hover:text-red-500 p-2">
+                             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                        </button>`;
+                    list.appendChild(div);
+
+                    const pDiv = document.createElement('div');
+                    pDiv.innerHTML = cardHtml;
+                    finalArea.appendChild(pDiv.firstElementChild);
+                });
+            }
+        }
+
+        // Загрузка изображений с проверкой типа и обработкой ошибок
+        fields.fileA.onchange = e => {
+            try {
+                const file = e.target.files && e.target.files[0];
+                if (!file || !file.type.startsWith('image/')) return;
+                const r = new FileReader();
+                r.onload = res => { currentImgA = res.target.result; refreshPreview(); };
+                r.onerror = err => console.error('Failed to read Image Side A:', err);
+                r.readAsDataURL(file);
+            } catch (err) {
+                console.error('Failed to read Image Side A:', err);
+            }
+        };
+        fields.fileB.onchange = e => {
+            try {
+                const file = e.target.files && e.target.files[0];
+                if (!file || !file.type.startsWith('image/')) return;
+                const r = new FileReader();
+                r.onload = res => { currentImgB = res.target.result; refreshPreview(); };
+                r.onerror = err => console.error('Failed to read Image Side B:', err);
+                r.readAsDataURL(file);
+            } catch (err) {
+                console.error('Failed to read Image Side B:', err);
+            }
+        };
+
+        fields.showTracklist.addEventListener('change', () => {
+            document.getElementById('tracklistSettings').classList.toggle('hidden', !fields.showTracklist.checked);
+            refreshPreview();
+        });
+
+        Object.values(fields).forEach(el => {
+            if (!el || el === fields.showTracklist || el === fields.fileA || el === fields.fileB) return;
+            if (el.tagName === 'INPUT' && el.type === 'checkbox') {
+                el.addEventListener('change', refreshPreview);
+            } else if (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA') {
+                el.addEventListener('input', refreshPreview);
+            }
+        });
+
+        // Пересчёт автоподбора шрифта после полной загрузки веб-шрифтов
+        if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(() => {
+                refreshPreview();
+                if (printQueue.length > 0) renderQueue();
+            });
+        }
+
+        // Запуск интерфейса на английском по умолчанию
+        setLanguage('en');
+    </script>
+</body>
+</html>
